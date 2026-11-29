@@ -1,224 +1,411 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../providers/analysis_provider.dart';
+import '../services/color_database.dart';
 import '../widgets/color_swatch_card.dart';
 import '../widgets/design_system.dart';
 import '../widgets/monk_scale_slider.dart';
 
-class ResultScreen extends ConsumerWidget {
+/// Editorial Colour Result studio screen matching Home Light Silk & Dark Botanical aesthetics.
+class ResultScreen extends ConsumerStatefulWidget {
   const ResultScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends ConsumerState<ResultScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _entranceController;
+  late final ScrollController _scrollController;
+  bool _didStartMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!_didStartMotion) {
+      _didStartMotion = true;
+      if (reduceMotion) {
+        _entranceController.value = 1.0;
+      } else {
+        _entranceController.forward();
+      }
+    } else if (reduceMotion && _entranceController.isAnimating) {
+      _entranceController.value = 1.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = VistoneStudioPalette.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final state = ref.watch(analysisProvider);
     final image = ref.watch(selectedImageProvider);
+
     if (state is! AnalysisSuccess) {
-      return const _ResultLoading();
+      return _ResultLoading(palette: palette);
     }
+
     final result = state.result;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final seasonLabel = colorDatabase.getSeason(result.tone, result.undertone);
 
     return Scaffold(
-      body: AppPageBackdrop(
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 36),
-                    sliver: SliverList(
-                      delegate: SliverChildListDelegate.fixed([
-                        _ResultHeader(
-                          onBack: () => context.go('/home'),
-                          onShare: () {
-                            HapticFeedback.lightImpact();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Palette summary: Monk Tone ${result.tone} (${result.undertone}) · ${result.bestColors.length} signature shades ready.',
+      backgroundColor: palette.canvas,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          StudioAtmosphereBackground(
+            palette: palette,
+            progress: _entranceController,
+            scrollController: _scrollController,
+            reduceMotion: reduceMotion,
+          ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 680;
+                final maxWidth = isWide ? 860.0 : 540.0;
+                final horizontalPadding = isWide
+                    ? AppSpacing.xxxl
+                    : AppSpacing.xl;
+
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      physics: const BouncingScrollPhysics(),
+                      slivers: [
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPadding,
+                            AppSpacing.md,
+                            horizontalPadding,
+                            AppSpacing.xxxl,
+                          ),
+                          sliver: SliverList(
+                            delegate: SliverChildListDelegate([
+                              StudioReveal(
+                                animation: _entranceController,
+                                start: 0.0,
+                                end: 0.35,
+                                slideY: 8,
+                                reduceMotion: reduceMotion,
+                                child: StudioHeaderBar(
+                                  palette: palette,
+                                  eyebrow: 'YOUR COLOUR PROFILE',
+                                  title: 'Monk Skin Tone Calibration',
+                                  backSemanticLabel: 'Return home',
+                                  onBack: () => context.go('/home'),
+                                  trailing: AppIconButton(
+                                    icon: LucideIcons.share2,
+                                    semanticLabel: 'Share palette summary',
+                                    onTap: () {
+                                      HapticFeedback.lightImpact();
+                                      final seasonSuffix = seasonLabel != null
+                                          ? ' · $seasonLabel'
+                                          : '';
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Palette summary: Monk Tone ${result.tone} (${result.undertone}$seasonSuffix) · ${result.bestColors.length} signature shades ready.',
+                                          ),
+                                          duration: const Duration(seconds: 3),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
-                                duration: const Duration(seconds: 3),
                               ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        _ResultMasterCard(
-                              image: image,
-                              tone: result.tone,
-                              undertone: result.undertone,
-                              monkColors: result.monkColors,
-                            )
-                            .animate()
-                            .fadeIn(duration: 500.ms)
-                            .slideY(
-                              begin: 0.08,
-                              end: 0,
-                              curve: Curves.easeOutCubic,
-                            ),
-                        const SizedBox(height: AppSpacing.lg),
-                        _MetricsRow(
-                          toneConfidence: result.toneConfidence,
-                          undertoneConfidence: result.utConfidence,
-                        ).animate().fadeIn(delay: 150.ms).slideY(begin: 0.05),
-                        const SizedBox(height: AppSpacing.lg),
-                        MonkScaleSlider(
-                          monkColors: result.monkColors,
-                          detectedTone: result.tone,
-                        ).animate().fadeIn(delay: 220.ms).slideY(begin: 0.05),
-                        const SizedBox(height: AppSpacing.section),
-                        _UndertoneAdvisory(
-                          undertone: result.undertone,
-                        ).animate().fadeIn(delay: 280.ms),
-                        const SizedBox(height: AppSpacing.section),
-                        _SwatchesGroup(
-                          title: 'Shades to Reach For',
-                          subtitle:
-                              'Wear near your face to brighten your natural complexion.',
-                          label: 'SIGNATURE HARMONIES',
-                          icon: LucideIcons.sparkles,
-                          swatches: result.bestColors,
-                          undertone: result.undertone,
-                          isAvoid: false,
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                        _SwatchesGroup(
-                          title: 'Shades to Pause On',
-                          subtitle:
-                              'Can compete with your undertone. Wear as trousers or accessories instead.',
-                          label: 'STYLE AWAY FROM FACE',
-                          icon: LucideIcons.minusCircle,
-                          swatches: result.avoidColors,
-                          undertone: result.undertone,
-                          isAvoid: true,
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                        SizedBox(
-                          width: double.infinity,
-                          child: AppPrimaryButton(
-                            label: 'Analyse another photo',
-                            icon: LucideIcons.refreshCw,
-                            onPressed: () {
-                              ref.read(analysisProvider.notifier).reset();
-                              context.go('/home');
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Center(
-                          child: Text(
-                            'Your personal colouring is unique. Use this palette as your creative playground.',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: dark
-                                      ? AppColors.nightMuted
-                                      : AppColors.textTertiary,
+                              const SizedBox(height: AppSpacing.xl),
+                              if (isWide)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      flex: 6,
+                                      child: StudioReveal(
+                                        animation: _entranceController,
+                                        start: 0.08,
+                                        end: 0.60,
+                                        slideY: 16,
+                                        reduceMotion: reduceMotion,
+                                        child: _ResultMasterCard(
+                                          palette: palette,
+                                          progress: _entranceController,
+                                          reduceMotion: reduceMotion,
+                                          image: image,
+                                          tone: result.tone,
+                                          undertone: result.undertone,
+                                          seasonLabel: seasonLabel,
+                                          monkColors: result.monkColors,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.xxl),
+                                    Expanded(
+                                      flex: 5,
+                                      child: Column(
+                                        children: [
+                                          StudioReveal(
+                                            animation: _entranceController,
+                                            start: 0.16,
+                                            end: 0.68,
+                                            slideY: 14,
+                                            reduceMotion: reduceMotion,
+                                            child: _MetricsRow(
+                                              palette: palette,
+                                              toneConfidence:
+                                                  result.toneConfidence,
+                                              undertoneConfidence:
+                                                  result.utConfidence,
+                                            ),
+                                          ),
+                                          const SizedBox(height: AppSpacing.lg),
+                                          StudioReveal(
+                                            animation: _entranceController,
+                                            start: 0.24,
+                                            end: 0.78,
+                                            slideY: 14,
+                                            reduceMotion: reduceMotion,
+                                            child: _UndertoneAdvisory(
+                                              palette: palette,
+                                              undertone: result.undertone,
+                                              seasonLabel: seasonLabel,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else ...[
+                                StudioReveal(
+                                  animation: _entranceController,
+                                  start: 0.08,
+                                  end: 0.60,
+                                  slideY: 16,
+                                  reduceMotion: reduceMotion,
+                                  child: _ResultMasterCard(
+                                    palette: palette,
+                                    progress: _entranceController,
+                                    reduceMotion: reduceMotion,
+                                    image: image,
+                                    tone: result.tone,
+                                    undertone: result.undertone,
+                                    seasonLabel: seasonLabel,
+                                    monkColors: result.monkColors,
+                                  ),
                                 ),
+                                const SizedBox(height: AppSpacing.lg),
+                                StudioReveal(
+                                  animation: _entranceController,
+                                  start: 0.18,
+                                  end: 0.72,
+                                  slideY: 14,
+                                  reduceMotion: reduceMotion,
+                                  child: _MetricsRow(
+                                    palette: palette,
+                                    toneConfidence: result.toneConfidence,
+                                    undertoneConfidence: result.utConfidence,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: AppSpacing.lg),
+                              StudioReveal(
+                                animation: _entranceController,
+                                start: 0.24,
+                                end: 0.80,
+                                slideY: 14,
+                                reduceMotion: reduceMotion,
+                                child: MonkScaleSlider(
+                                  monkColors: result.monkColors,
+                                  detectedTone: result.tone,
+                                ),
+                              ),
+                              if (!isWide) ...[
+                                const SizedBox(height: AppSpacing.lg),
+                                StudioReveal(
+                                  animation: _entranceController,
+                                  start: 0.30,
+                                  end: 0.86,
+                                  slideY: 12,
+                                  reduceMotion: reduceMotion,
+                                  child: _UndertoneAdvisory(
+                                    palette: palette,
+                                    undertone: result.undertone,
+                                    seasonLabel: seasonLabel,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: AppSpacing.section),
+                              StudioReveal(
+                                animation: _entranceController,
+                                start: 0.36,
+                                end: 0.92,
+                                slideY: 14,
+                                reduceMotion: reduceMotion,
+                                child: _SwatchesGroup(
+                                  palette: palette,
+                                  title: 'Shades to Reach For',
+                                  subtitle:
+                                      'Wear near your face to brighten your natural complexion.',
+                                  label: 'SIGNATURE HARMONIES',
+                                  icon: LucideIcons.sparkles,
+                                  swatches: result.bestColors,
+                                  undertone: result.undertone,
+                                  isAvoid: false,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.section),
+                              StudioReveal(
+                                animation: _entranceController,
+                                start: 0.44,
+                                end: 0.98,
+                                slideY: 14,
+                                reduceMotion: reduceMotion,
+                                child: _SwatchesGroup(
+                                  palette: palette,
+                                  title: 'Shades to Pause On',
+                                  subtitle:
+                                      'Can compete with your undertone. Wear as trousers or accessories instead.',
+                                  label: 'STYLE AWAY FROM FACE',
+                                  icon: LucideIcons.minusCircle,
+                                  swatches: result.avoidColors,
+                                  undertone: result.undertone,
+                                  isAvoid: true,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.section),
+                              StudioReveal(
+                                animation: _entranceController,
+                                start: 0.52,
+                                end: 1.0,
+                                slideY: 12,
+                                reduceMotion: reduceMotion,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: AppPrimaryButton(
+                                        label: 'Analyse another photo',
+                                        icon: LucideIcons.refreshCw,
+                                        trailingIcon: LucideIcons.arrowRight,
+                                        onPressed: () {
+                                          ref
+                                              .read(analysisProvider.notifier)
+                                              .reset();
+                                          context.go('/home');
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(height: AppSpacing.md),
+                                    Text(
+                                      'Your personal colouring is unique. Use this palette as your creative playground.',
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: palette.bodyInk),
+                                    ),
+                                    const SizedBox(height: AppSpacing.lg),
+                                    StudioFooterLockup(palette: palette),
+                                  ],
+                                ),
+                              ),
+                            ]),
                           ),
                         ),
-                      ]),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
 class _ResultLoading extends StatelessWidget {
-  const _ResultLoading();
+  final VistoneStudioPalette palette;
+
+  const _ResultLoading({required this.palette});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: AppPageBackdrop(
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(
-              color: Theme.of(context).colorScheme.primary,
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          StudioAtmosphereBackground(palette: palette),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: palette.accentForest),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Preparing your color profile...',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: palette.heroInk),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Preparing your color profile...',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-    ),
-  );
-}
-
-class _ResultHeader extends StatelessWidget {
-  final VoidCallback onBack;
-  final VoidCallback onShare;
-
-  const _ResultHeader({required this.onBack, required this.onShare});
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      AppIconButton(
-        icon: LucideIcons.arrowLeft,
-        semanticLabel: 'Return home',
-        onTap: onBack,
-      ),
-      const SizedBox(width: 14),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'YOUR COLOUR PROFILE',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 1.4,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              'Monk Skin Tone Calibration',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(width: 10),
-      AppIconButton(
-        icon: LucideIcons.share2,
-        semanticLabel: 'Share palette summary',
-        onTap: onShare,
-      ),
-    ],
-  );
+    );
+  }
 }
 
 class _ResultMasterCard extends StatelessWidget {
+  final VistoneStudioPalette palette;
+  final Animation<double> progress;
+  final bool reduceMotion;
   final File? image;
   final int tone;
   final String undertone;
+  final String? seasonLabel;
   final List<String> monkColors;
 
   const _ResultMasterCard({
+    required this.palette,
+    required this.progress,
+    required this.reduceMotion,
     required this.image,
     required this.tone,
     required this.undertone,
+    required this.seasonLabel,
     required this.monkColors,
   });
 
@@ -232,245 +419,378 @@ class _ResultMasterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final screenHeight = MediaQuery.sizeOf(context).height;
+    final isHighScale = MediaQuery.textScalerOf(context).scale(14) > 19.0;
+    final minPortraitHeight = isHighScale ? 255.0 : 200.0;
     final toneColor = _toneColor();
+    final onToneColor = toneColor.computeLuminance() > 0.36
+        ? AppColors.forestInk
+        : AppColors.textInverse;
 
-    return Container(
-      clipBehavior: Clip.antiAlias,
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.forestDeep,
-        borderRadius: BorderRadius.circular(AppRadii.hero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [palette.bannerStart, palette.bannerEnd],
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.uploadCard),
+        border: Border.all(color: AppColors.sage.withValues(alpha: 0.22)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.28),
+            color: palette.bannerStart.withValues(alpha: 0.30),
             blurRadius: 26,
             offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Column(
-        children: [
-          // Selfie crop with high-fashion gradient
-          SizedBox(
-            height: (screenHeight * 0.28).clamp(210.0, 320.0),
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (image != null)
-                  Image.file(image!, fit: BoxFit.cover)
-                else
-                  const ColoredBox(color: AppColors.sage),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        AppColors.forestDeep.withValues(alpha: 0.95),
-                      ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.uploadCard),
+        child: Column(
+          children: [
+            // Selfie crop header with smooth botanical emerald gradient scrim
+            SizedBox(
+              height: (screenHeight * 0.27).clamp(minPortraitHeight, 320.0),
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (image != null)
+                    Image.file(image!, fit: BoxFit.cover)
+                  else
+                    ColoredBox(
+                      color: AppColors.sageSoft.withValues(alpha: 0.25),
                     ),
-                  ),
-                ),
-                Positioned(
-                  top: 16,
-                  left: 16,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.night.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                      border: Border.all(
-                        color: AppColors.textInverse.withValues(alpha: 0.2),
+                  ExcludeSemantics(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            palette.bannerStart.withValues(alpha: 0.96),
+                          ],
+                        ),
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.badgeCheck,
-                          size: 14,
-                          color: AppColors.marigold,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'ANALYSIS VERIFIED',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: AppColors.textInverse,
-                                letterSpacing: 1.1,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ],
-                    ),
                   ),
-                ),
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: 18,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Your Natural Palette',
-                        style: Theme.of(context).textTheme.displaySmall
-                            ?.copyWith(
-                              color: AppColors.textInverse,
-                              fontSize: 28,
+                  Positioned(
+                    top: 16,
+                    left: 16,
+                    right: 16,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.emeraldBannerStart.withValues(
+                            alpha: 0.85,
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                          border: Border.all(
+                            color: AppColors.textInverse.withValues(
+                              alpha: 0.22,
                             ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Tone & undertone spotlight
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                // Tone chip
-                Container(
-                  width: 66,
-                  height: 66,
-                  decoration: BoxDecoration(
-                    color: toneColor,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppColors.textInverse.withValues(alpha: 0.3),
-                      width: 2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: toneColor.withValues(alpha: 0.5),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'MST',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: AppColors.night,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 10,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '$tone'.padLeft(2, '0'),
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: AppColors.night,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 24,
-                          height: 1.05,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              '$undertone Undertone',
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const ExcludeSemantics(
+                                child: Icon(
+                                  LucideIcons.badgeCheck,
+                                  size: 14,
+                                  color: AppColors.marigold,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'ANALYSIS VERIFIED',
+                                  style: textTheme.labelSmall?.copyWith(
                                     color: AppColors.textInverse,
+                                    letterSpacing: 1.1,
                                     fontWeight: FontWeight.w700,
                                   ),
-                            ),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 6),
-                          const Icon(
-                            LucideIcons.sparkle,
-                            size: 16,
-                            color: AppColors.marigold,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Harmonized with your biological light reflection and depth.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.nightMuted,
-                          height: 1.35,
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                  Positioned(
+                    left: AppSpacing.xl,
+                    right: AppSpacing.xl,
+                    bottom: 16,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          container: true,
+                          header: true,
+                          child: Text(
+                            'Your Natural Palette',
+                            style: textTheme.displaySmall?.copyWith(
+                              color: AppColors.textInverse,
+                              fontStyle: FontStyle.italic,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        AnimatedBuilder(
+                          animation: progress,
+                          builder: (context, _) {
+                            final raw = reduceMotion
+                                ? 1.0
+                                : ((progress.value - 0.16) / 0.44).clamp(
+                                    0.0,
+                                    1.0,
+                                  );
+                            return GoldBrushArc(
+                              color: AppColors.marigold,
+                              progress: AppMotion.emphasized.transform(raw),
+                              width: 148,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+
+            // Lower botanical emerald spotlight with flowing waves
+            EmeraldWaveBannerCard(
+              palette: palette,
+              progress: progress,
+              reduceMotion: reduceMotion,
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Semantics(
+                    container: true,
+                    label: 'Detected Monk Skin Tone $tone',
+                    child: ExcludeSemantics(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: toneColor,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppColors.textInverse.withValues(
+                              alpha: 0.35,
+                            ),
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: toneColor.withValues(alpha: 0.45),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 68,
+                            minHeight: 68,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'MST',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: onToneColor,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  '$tone'.padLeft(2, '0'),
+                                  style: textTheme.headlineMedium?.copyWith(
+                                    color: onToneColor,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.05,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpacing.sm,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              '$undertone Undertone',
+                              style: textTheme.titleLarge?.copyWith(
+                                color: palette.onBannerText,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (seasonLabel != null)
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: AppColors.textInverse.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadii.pill,
+                                  ),
+                                  border: Border.all(
+                                    color: AppColors.textInverse.withValues(
+                                      alpha: 0.22,
+                                    ),
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  child: Text(
+                                    seasonLabel!,
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: palette.onBannerText,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Harmonized with your biological light reflection and depth.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: palette.onBannerMuted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _MetricsRow extends StatelessWidget {
+  final VistoneStudioPalette palette;
   final double toneConfidence;
   final double undertoneConfidence;
 
   const _MetricsRow({
+    required this.palette,
     required this.toneConfidence,
     required this.undertoneConfidence,
   });
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final isHighScale = MediaQuery.textScalerOf(context).scale(14) > 20.0;
 
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      backgroundColor: dark ? AppColors.nightSurfaceRaised : AppColors.surface,
-      borderColor: dark ? AppColors.nightLine : AppColors.line,
-      child: Row(
-        children: [
-          _MetricItem(
-            label: 'TONE ACCURACY',
-            value: '${(toneConfidence.clamp(0, 1) * 100).round()}%',
-            sub: 'Monk Scale Match',
-          ),
-          Container(
-            width: 1,
-            height: 40,
-            color: dark ? AppColors.nightLine : AppColors.line,
-          ),
-          _MetricItem(
-            label: 'UNDERTONE PURITY',
-            value: '${(undertoneConfidence.clamp(0, 1) * 100).round()}%',
-            sub: 'Melanin Hue Balance',
+    final firstMetric = _MetricItem(
+      palette: palette,
+      label: 'TONE ACCURACY',
+      value: '${(toneConfidence.clamp(0, 1) * 100).round()}%',
+      sub: 'Monk Scale Match',
+    );
+
+    final secondMetric = _MetricItem(
+      palette: palette,
+      label: 'UNDERTONE PURITY',
+      value: '${(undertoneConfidence.clamp(0, 1) * 100).round()}%',
+      sub: 'Melanin Hue Balance',
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.cardFill,
+        borderRadius: BorderRadius.circular(AppRadii.uploadCard),
+        border: Border.all(color: palette.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: palette.cardShadow,
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: AppSpacing.lg,
+        ),
+        child: isHighScale
+            ? Column(
+                children: [
+                  firstMetric,
+                  const SizedBox(height: AppSpacing.md),
+                  Divider(height: 1, color: palette.dividerColor),
+                  const SizedBox(height: AppSpacing.md),
+                  secondMetric,
+                ],
+              )
+            : IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(child: firstMetric),
+                    Container(
+                      width: 1,
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      color: palette.dividerColor,
+                    ),
+                    Expanded(child: secondMetric),
+                  ],
+                ),
+              ),
       ),
     );
   }
 }
 
 class _MetricItem extends StatelessWidget {
+  final VistoneStudioPalette palette;
   final String label;
   final String value;
   final String sub;
 
   const _MetricItem({
+    required this.palette,
     required this.label,
     required this.value,
     required this.sub,
@@ -478,33 +798,36 @@ class _MetricItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
+    final textTheme = Theme.of(context).textTheme;
+
+    return Semantics(
+      container: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             value,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w800,
-              fontSize: 22,
+            style: textTheme.headlineMedium?.copyWith(
+              color: palette.heroInk,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppColors.textTertiary,
+            textAlign: TextAlign.center,
+            style: textTheme.labelSmall?.copyWith(
+              color: palette.mutedInk,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.0,
             ),
           ),
+          const SizedBox(height: 2),
           Text(
             sub,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: 10,
-              color: AppColors.textTertiary,
-            ),
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(color: palette.bodyInk),
           ),
         ],
       ),
@@ -513,58 +836,96 @@ class _MetricItem extends StatelessWidget {
 }
 
 class _UndertoneAdvisory extends StatelessWidget {
+  final VistoneStudioPalette palette;
   final String undertone;
+  final String? seasonLabel;
 
-  const _UndertoneAdvisory({required this.undertone});
+  const _UndertoneAdvisory({
+    required this.palette,
+    required this.undertone,
+    required this.seasonLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textTheme = Theme.of(context).textTheme;
+    final seasonPhrase = seasonLabel != null
+        ? ' Your curated $seasonLabel palette prioritizes'
+        : ' Your palette prioritizes';
 
-    return AppCard(
-      padding: const EdgeInsets.all(18),
-      backgroundColor: isDark
-          ? AppColors.nightSurfaceRaised
-          : AppColors.surfaceSage,
-      borderColor: isDark
-          ? AppColors.nightLine
-          : AppColors.sage.withValues(alpha: 0.5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IconContainer(
-            icon: LucideIcons.palette,
-            backgroundColor: isDark ? AppColors.nightLine : AppColors.forest,
-            iconColor: isDark ? AppColors.sage : AppColors.textInverse,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'What this means for styling',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Your $undertone undertone harmonizes best with shades having similar color temperature. Tap any color swatch to enter the virtual draping studio.',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(height: 1.4),
-                ),
-              ],
-            ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.cardFill,
+        borderRadius: BorderRadius.circular(AppRadii.uploadCard),
+        border: Border.all(color: palette.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: palette.cardShadow,
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.badgeFill,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: Icon(
+                      LucideIcons.palette,
+                      size: 22,
+                      color: palette.badgeForeground,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    container: true,
+                    header: true,
+                    child: Text(
+                      'What this means for styling',
+                      style: textTheme.titleMedium?.copyWith(
+                        color: palette.heroInk,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Your $undertone undertone harmonizes best with shades matching your color temperature.$seasonPhrase colors that elevate clarity around your face—tap any swatch to preview.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: palette.bodyInk,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _SwatchesGroup extends StatelessWidget {
+  final VistoneStudioPalette palette;
   final String title;
   final String subtitle;
   final String label;
@@ -574,6 +935,7 @@ class _SwatchesGroup extends StatelessWidget {
   final bool isAvoid;
 
   const _SwatchesGroup({
+    required this.palette,
     required this.title,
     required this.subtitle,
     required this.label,
@@ -585,62 +947,69 @@ class _SwatchesGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = isAvoid
-        ? AppColors.clay
-        : Theme.of(context).colorScheme.primary;
+    final textTheme = Theme.of(context).textTheme;
+    final textScale = MediaQuery.textScalerOf(context).scale(14);
+    final railHeight = textScale > 19.0 ? 250.0 : 206.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(icon, size: 16, color: accentColor),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: accentColor,
-                letterSpacing: 1.3,
-                fontWeight: FontWeight.w800,
+            Icon(icon, size: 16, color: palette.mutedInk),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                label,
+                style: textTheme.labelSmall?.copyWith(
+                  color: palette.mutedInk,
+                  letterSpacing: 1.3,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(title, style: Theme.of(context).textTheme.displaySmall),
+        const SizedBox(height: AppSpacing.sm),
+        Semantics(
+          container: true,
+          header: true,
+          child: Text(
+            title,
+            style: textTheme.displaySmall?.copyWith(
+              color: palette.heroInk,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
+          style: textTheme.bodySmall?.copyWith(color: palette.bodyInk),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         SizedBox(
-          height: 196,
+          height: railHeight,
           child: ListView.separated(
             padding: const EdgeInsets.only(right: 6),
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             itemCount: swatches.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
             itemBuilder: (context, index) {
               final swatch = swatches[index];
               return ColorSwatchCard(
-                    swatch: swatch,
-                    isAvoid: isAvoid,
-                    onTap: () => context.push(
-                      '/color-preview',
-                      extra: {
-                        'swatch': swatch,
-                        'isAvoid': isAvoid,
-                        'undertone': undertone,
-                      },
-                    ),
-                  )
-                  .animate()
-                  .fadeIn(delay: Duration(milliseconds: 60 * index))
-                  .slideX(begin: 0.08);
+                swatch: swatch,
+                isAvoid: isAvoid,
+                onTap: () => context.push(
+                  '/color-preview',
+                  extra: {
+                    'swatch': swatch,
+                    'isAvoid': isAvoid,
+                    'undertone': undertone,
+                  },
+                ),
+              );
             },
           ),
         ),
