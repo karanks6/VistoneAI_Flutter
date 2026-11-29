@@ -4,6 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../models/color_swatch.dart' as models;
 import 'design_system.dart';
 
+/// Museum-inspired silk and color-block swatch card matching Vistone's editorial studio aesthetic.
 class ColorSwatchCard extends StatefulWidget {
   final models.ColorSwatch swatch;
   final bool isAvoid;
@@ -22,115 +23,219 @@ class ColorSwatchCard extends StatefulWidget {
 
 class _ColorSwatchCardState extends State<ColorSwatchCard> {
   bool _pressed = false;
+  bool _focused = false;
 
   Color _color() {
     final hex = widget.swatch.hex.replaceAll('#', '').padLeft(6, '0');
     return Color(int.parse('FF$hex', radix: 16));
   }
 
+  void _handleActivate() {
+    HapticFeedback.lightImpact();
+    widget.onTap?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final color = _color();
-    final foreground = color.computeLuminance() > 0.45 ? AppColors.ink : AppColors.textInverse;
+    final palette = VistoneStudioPalette.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final textTheme = Theme.of(context).textTheme;
     final tag = 'swatch-${widget.swatch.hex}-${widget.isAvoid}';
+    final statusWord = widget.isAvoid ? 'PAUSE' : 'WEAR';
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        HapticFeedback.lightImpact();
-        widget.onTap?.call();
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _handleActivate();
+            return null;
+          },
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) {
+            _handleActivate();
+            return null;
+          },
+        ),
       },
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedScale(
-        duration: const Duration(milliseconds: 120),
-        scale: _pressed ? 0.95 : 1.0,
-        curve: Curves.easeOutCubic,
-        child: Hero(
-          tag: tag,
-          child: Material(
-            color: color,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            elevation: _pressed ? 1 : 3,
-            shadowColor: color.withValues(alpha: 0.35),
-            child: Container(
-              width: 160,
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadii.lg),
-                border: Border.all(
-                  color: foreground.withValues(alpha: 0.16),
-                  width: 1,
-                ),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    color.withValues(alpha: 0.95),
-                    color,
-                  ],
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: foreground.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: Semantics(
+        container: true,
+        button: true,
+        focusable: true,
+        focused: _focused,
+        excludeSemantics: true,
+        label:
+            '${widget.swatch.name}, ${widget.swatch.hex.toUpperCase()}. ${widget.isAvoid ? "Shade to pause on" : "Signature shade to wear"}. Tap to preview.',
+        onTap: _handleActivate,
+        child: GestureDetector(
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTapUp: (_) {
+            setState(() => _pressed = false);
+            _handleActivate();
+          },
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedScale(
+            duration: reduceMotion ? Duration.zero : AppMotion.micro,
+            scale: (_pressed && !reduceMotion) ? 0.96 : 1.0,
+            curve: AppMotion.standard,
+            child: Hero(
+              tag: tag,
+              child: Material(
+                color: Colors.transparent,
+                child: SizedBox(
+                  width: 166,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: palette.cardFill,
+                      borderRadius: BorderRadius.circular(AppRadii.uploadCard),
+                      border: Border.all(
+                        color: _focused
+                            ? palette.focusRing
+                            : palette.cardBorder,
+                        width: _focused ? 2.5 : 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _pressed
+                              ? color.withValues(alpha: 0.22)
+                              : palette.cardShadow,
+                          blurRadius: _pressed ? 10 : 18,
+                          offset: Offset(0, _pressed ? 2 : 6),
                         ),
-                        child: Text(
-                          widget.isAvoid ? 'PAUSE' : 'WEAR',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: foreground,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        AppRadii.uploadCard - 1,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Upper pure color canvas
+                          Expanded(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(color: color),
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                child: Align(
+                                  alignment: Alignment.topLeft,
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: palette.cardFill,
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadii.pill,
+                                          ),
+                                          border: Border.all(
+                                            color: palette.swatchBorder,
+                                            width: 0.8,
+                                          ),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 4,
+                                          ),
+                                          child: Text(
+                                            statusWord,
+                                            style: textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: palette.heroInk,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: 0.9,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                      DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: palette.cardFill,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: palette.swatchBorder,
+                                            width: 0.8,
+                                          ),
+                                        ),
+                                        child: SizedBox(
+                                          width: 28,
+                                          height: 28,
+                                          child: Icon(
+                                            widget.isAvoid
+                                                ? LucideIcons.minus
+                                                : LucideIcons.arrowUpRight,
+                                            size: 14,
+                                            color: palette.heroInk,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
-                        ),
-                      ),
-                      Icon(
-                        widget.isAvoid ? LucideIcons.minusCircle : LucideIcons.arrowUpRight,
-                        size: 16,
-                        color: foreground,
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    widget.swatch.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: foreground,
-                          fontWeight: FontWeight.w700,
-                          height: 1.2,
-                        ),
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        widget.swatch.hex.toUpperCase(),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: foreground.withValues(alpha: 0.82),
-                              letterSpacing: 0.8,
-                              fontWeight: FontWeight.w600,
                             ),
+                          ),
+
+                          // Silk typography footer for guaranteed >=4.5:1 contrast across any hex
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              AppSpacing.md,
+                              AppSpacing.md,
+                              AppSpacing.md,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.swatch.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleSmall?.copyWith(
+                                    color: palette.heroInk,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        widget.swatch.hex.toUpperCase(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.labelSmall?.copyWith(
+                                          color: palette.mutedInk,
+                                          letterSpacing: 0.8,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      LucideIcons.sparkles,
+                                      size: 13,
+                                      color: palette.goldAccent,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      Icon(
-                        LucideIcons.sparkles,
-                        size: 13,
-                        color: foreground.withValues(alpha: 0.6),
-                      ),
-                    ],
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
