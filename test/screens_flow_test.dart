@@ -15,6 +15,7 @@ import 'package:vistone_app/screens/analyzing_screen.dart';
 import 'package:vistone_app/screens/color_preview_screen.dart';
 import 'package:vistone_app/screens/home_screen.dart';
 import 'package:vistone_app/screens/result_screen.dart';
+import 'package:vistone_app/services/color_database.dart';
 
 /// Deterministic theme matching [AppTheme] tokens without triggering offline GoogleFonts fetches.
 ThemeData _testTheme(Brightness brightness) {
@@ -254,6 +255,7 @@ void main() {
     testWidgets('fits narrow 360x640 screen cleanly without overflow', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
       configureViewport(tester, const Size(360, 640));
       final fakeNotifier = _FakeAnalysisNotifier(
         const AnalysisError('Sample short failure'),
@@ -269,16 +271,64 @@ void main() {
               ),
             ),
           ],
-          child: MaterialApp(
-            theme: _testTheme(Brightness.dark),
-            home: const AnalyzingScreen(),
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 640),
+              disableAnimations: true,
+              boldText: true,
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: MaterialApp(
+              theme: _testTheme(Brightness.dark),
+              home: const AnalyzingScreen(),
+            ),
           ),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
       fakeNotifier.dispose();
+      handle.dispose();
     });
+
+    testWidgets(
+      'AnalyzingScreen passes WCAG guidelines in Light Mode and wide 900x800 layout',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        configureViewport(tester, const Size(900, 800));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              analysisProvider.overrideWith(
+                (_) => _FakeAnalysisNotifier(
+                  const AnalysisLoading(stage: 'Correcting lighting...'),
+                ),
+              ),
+            ],
+            child: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(900, 800),
+                disableAnimations: true,
+              ),
+              child: MaterialApp(
+                theme: _testTheme(Brightness.light),
+                home: const AnalyzingScreen(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        handle.dispose();
+      },
+    );
   });
 
   group('ResultScreen & MonkScaleSlider & ColorPreviewScreen', () {
@@ -353,18 +403,25 @@ void main() {
         expect(find.text('YOUR MATCH: MST 04'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        // Tap tone 8 on MonkScaleSlider
-        await tester.tap(find.text('8'));
-        await tester.pumpAndSettle();
-        expect(find.text('INSPECTING: MST 08'), findsOneWidget);
-
-        // Tap share button
+        // Tap share button while header is visible
         await tester.tap(find.bySemanticsLabel('Share palette summary'));
         await tester.pump();
         expect(
           find.textContaining('Palette summary: Monk Tone 4 (Warm)'),
           findsOneWidget,
         );
+
+        // Scroll to tone 8 on MonkScaleSlider and tap
+        final tone8Finder = find.text('8');
+        await tester.scrollUntilVisible(
+          tone8Finder,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(tone8Finder);
+        await tester.pumpAndSettle();
+        expect(find.text('INSPECTING: MST 08'), findsOneWidget);
 
         // Scroll to Shades to Reach For and open a swatch in ColorPreviewScreen
         final swatchFinder = find.text('Forest Pine');
@@ -390,19 +447,52 @@ void main() {
     );
 
     testWidgets(
-      'renders ResultScreen without overflow on compact 360x640 viewport in Dark Mode',
+      'renders ResultScreen without overflow on compact 360x640 viewport in Dark Mode and passes WCAG guidelines',
       (tester) async {
+        final handle = tester.ensureSemantics();
+        await colorDatabase.load();
         configureViewport(tester, const Size(360, 640));
-        final fakeNotifier = _FakeAnalysisNotifier(
-          AnalysisSuccess(_sampleResult()),
+        final deepSample = const AnalysisResult(
+          tone: 10,
+          undertone: 'Cool',
+          toneConfidence: 0.93,
+          utConfidence: 0.89,
+          bestColors: [
+            models.ColorSwatch(name: 'Crisp Pure White', hex: '#F8F9FB'),
+            models.ColorSwatch(name: 'Cobalt Sapphire', hex: '#1E48C4'),
+          ],
+          avoidColors: [
+            models.ColorSwatch(name: 'Muddy Brown', hex: '#664838'),
+          ],
+          monkColors: [
+            '#f6ede4',
+            '#f3e7db',
+            '#f7ead0',
+            '#eadaba',
+            '#d7bd96',
+            '#a07e56',
+            '#825c43',
+            '#604134',
+            '#3a312a',
+            '#292420',
+          ],
         );
+        final fakeNotifier = _FakeAnalysisNotifier(AnalysisSuccess(deepSample));
 
         await tester.pumpWidget(
           ProviderScope(
             overrides: [analysisProvider.overrideWith((_) => fakeNotifier)],
-            child: MaterialApp(
-              theme: _testTheme(Brightness.dark),
-              home: const ResultScreen(),
+            child: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 640),
+                disableAnimations: true,
+                boldText: true,
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: MaterialApp(
+                theme: _testTheme(Brightness.dark),
+                home: const ResultScreen(),
+              ),
             ),
           ),
         );
@@ -410,6 +500,47 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Your Natural Palette'), findsOneWidget);
+        expect(find.text('Bright Deep Winter'), findsOneWidget);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'ResultScreen passes WCAG guidelines in Light Mode and wide 900x800 layout',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        configureViewport(tester, const Size(900, 800));
+        final fakeNotifier = _FakeAnalysisNotifier(
+          AnalysisSuccess(_sampleResult()),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [analysisProvider.overrideWith((_) => fakeNotifier)],
+            child: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(900, 800),
+                disableAnimations: true,
+              ),
+              child: MaterialApp(
+                theme: _testTheme(Brightness.light),
+                home: const ResultScreen(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        handle.dispose();
       },
     );
   });
