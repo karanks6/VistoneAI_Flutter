@@ -1,10 +1,9 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import '../widgets/design_system.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/design_system.dart';
 
 /// Canonical 10-point Harvard / Google Monk Skin Tone spectrum.
 const List<({String code, String label, String hex, Color color})> _monkTones =
@@ -71,141 +70,6 @@ const List<({String code, String label, String hex, Color color})> _monkTones =
       ),
     ];
 
-/// Resolved design tokens matching Home Screen's Light Silk & Dark Botanical Night aesthetics.
-@immutable
-class _AboutStudioPalette {
-  final bool isDark;
-  final Color canvas;
-  final Color heroInk;
-  final Color bodyInk;
-  final Color mutedInk;
-  final Color accentForest;
-  final Color goldAccent;
-  final Color cardFill;
-  final Color cardBorder;
-  final Color cardShadow;
-  final Color badgeFill;
-  final Color badgeForeground;
-  final Color bannerStart;
-  final Color bannerEnd;
-  final Color onBannerText;
-  final Color onBannerMuted;
-  final Color discOuter;
-  final Color discMid;
-  final Color discInner;
-  final Color leafTint;
-  final Color dividerColor;
-  final Color swatchBorder;
-  final Color focusRing;
-  final Color fanStem;
-  final Color fanHairline;
-  final List<List<Color>> bladeStepPalettes;
-
-  const _AboutStudioPalette({
-    required this.isDark,
-    required this.canvas,
-    required this.heroInk,
-    required this.bodyInk,
-    required this.mutedInk,
-    required this.accentForest,
-    required this.goldAccent,
-    required this.cardFill,
-    required this.cardBorder,
-    required this.cardShadow,
-    required this.badgeFill,
-    required this.badgeForeground,
-    required this.bannerStart,
-    required this.bannerEnd,
-    required this.onBannerText,
-    required this.onBannerMuted,
-    required this.discOuter,
-    required this.discMid,
-    required this.discInner,
-    required this.leafTint,
-    required this.dividerColor,
-    required this.swatchBorder,
-    required this.focusRing,
-    required this.fanStem,
-    required this.fanHairline,
-    required this.bladeStepPalettes,
-  });
-
-  factory _AboutStudioPalette.of(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = theme.extension<VistoneThemeTokens>();
-    final isDark = theme.brightness == Brightness.dark;
-
-    if (isDark) {
-      return _AboutStudioPalette(
-        isDark: true,
-        canvas: tokens?.studioCanvas ?? AppColors.emeraldNight,
-        heroInk: tokens?.studioInk ?? AppColors.nightText,
-        bodyInk: theme.textTheme.bodyLarge?.color ?? AppColors.nightMuted,
-        mutedInk: AppColors.sage,
-        accentForest: tokens?.accentBotanical ?? AppColors.sage,
-        goldAccent: tokens?.accentGold ?? AppColors.marigold,
-        cardFill: tokens?.frostedCardFill ?? AppColors.emeraldNightCard,
-        cardBorder:
-            tokens?.frostedCardBorder ?? AppColors.emeraldNightCardBorder,
-        cardShadow: Colors.black.withValues(alpha: 0.28),
-        badgeFill: tokens?.mintBadgeFill ?? AppColors.sageBadgeDark,
-        badgeForeground: tokens?.mintBadgeForeground ?? AppColors.sageSoft,
-        bannerStart: tokens?.emeraldBannerStart ?? AppColors.emeraldBannerStart,
-        bannerEnd: tokens?.emeraldBannerEnd ?? AppColors.emeraldBannerEnd,
-        onBannerText: tokens?.onBannerText ?? AppColors.nightText,
-        onBannerMuted: tokens?.onBannerMuted ?? AppColors.bannerMutedMint,
-        discOuter: AppColors.forestDeep.withValues(alpha: 0.50),
-        discMid: AppColors.forest.withValues(alpha: 0.34),
-        discInner: AppColors.sage.withValues(alpha: 0.14),
-        leafTint: AppColors.sage.withValues(alpha: 0.10),
-        dividerColor: AppColors.nightLine,
-        swatchBorder: AppColors.sageSoft.withValues(alpha: 0.68),
-        focusRing: tokens?.accentGold ?? AppColors.marigold,
-        fanStem: AppColors.nightText,
-        fanHairline: AppColors.sage.withValues(alpha: 0.38),
-        bladeStepPalettes: const [
-          [Color(0xFFDCD6CC), Color(0xFFECE5DA), Color(0xFFF6EFE4)],
-          [Color(0xFF496B5E), Color(0xFF6F8E81), Color(0xFFB8CBB6)],
-          [Color(0xFF23424B), Color(0xFF365C68), Color(0xFF5D818E)],
-        ],
-      );
-    }
-
-    return _AboutStudioPalette(
-      isDark: false,
-      canvas: tokens?.studioCanvas ?? AppColors.silkCanvas,
-      heroInk: tokens?.studioInk ?? AppColors.forestInk,
-      bodyInk: AppColors.inkSoft,
-      mutedInk: AppColors.forest,
-      accentForest: tokens?.accentBotanical ?? AppColors.forest,
-      goldAccent: AppColors.warning,
-      cardFill: tokens?.frostedCardFill ?? AppColors.silkCard,
-      cardBorder: tokens?.frostedCardBorder ?? AppColors.line,
-      cardShadow: AppColors.ink.withValues(alpha: 0.06),
-      badgeFill: tokens?.mintBadgeFill ?? AppColors.sageBadgeLight,
-      badgeForeground: tokens?.mintBadgeForeground ?? AppColors.forestDeep,
-      bannerStart: tokens?.emeraldBannerStart ?? AppColors.emeraldBannerStart,
-      bannerEnd: tokens?.emeraldBannerEnd ?? AppColors.emeraldBannerEnd,
-      onBannerText: tokens?.onBannerText ?? AppColors.textInverse,
-      onBannerMuted: tokens?.onBannerMuted ?? AppColors.bannerMutedMint,
-      discOuter: AppColors.sageSoft.withValues(alpha: 0.58),
-      discMid: AppColors.sage.withValues(alpha: 0.32),
-      discInner: AppColors.forest.withValues(alpha: 0.10),
-      leafTint: AppColors.sage.withValues(alpha: 0.22),
-      dividerColor: AppColors.line,
-      swatchBorder: AppColors.inkSoft.withValues(alpha: 0.70),
-      focusRing: AppColors.forestDeep,
-      fanStem: AppColors.forestInk,
-      fanHairline: AppColors.forest.withValues(alpha: 0.24),
-      bladeStepPalettes: const [
-        [Color(0xFFE7E2D9), Color(0xFFDDD3C7), Color(0xFFF6EFE4)],
-        [Color(0xFF5D7068), Color(0xFF7D9087), Color(0xFFA0B1A7)],
-        [Color(0xFF152934), Color(0xFF284352), Color(0xFF506775)],
-      ],
-    );
-  }
-}
-
 /// Architectural About & Methodology screen styled natively after Vistone's Home studio.
 class AboutScreen extends StatefulWidget {
   final Future<bool> Function(Uri url, {LaunchMode mode})? urlLauncher;
@@ -267,7 +131,7 @@ class _AboutScreenState extends State<AboutScreen>
 
   @override
   Widget build(BuildContext context) {
-    final palette = _AboutStudioPalette.of(context);
+    final palette = VistoneStudioPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
@@ -275,26 +139,11 @@ class _AboutScreenState extends State<AboutScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Animated botanical atmosphere synchronized with entrance and gentle scroll parallax
-          ExcludeSemantics(
-            child: AnimatedBuilder(
-              animation: Listenable.merge([
-                _entranceController,
-                _scrollController,
-              ]),
-              builder: (context, _) {
-                final scrollOffset = _scrollController.hasClients
-                    ? _scrollController.offset
-                    : 0.0;
-                return CustomPaint(
-                  painter: _AboutAtmospherePainter(
-                    palette: palette,
-                    progress: reduceMotion ? 1.0 : _entranceController.value,
-                    scrollOffset: reduceMotion ? 0.0 : scrollOffset,
-                  ),
-                );
-              },
-            ),
+          StudioAtmosphereBackground(
+            palette: palette,
+            progress: _entranceController,
+            scrollController: _scrollController,
+            reduceMotion: reduceMotion,
           ),
 
           SafeArea(
@@ -322,7 +171,7 @@ class _AboutScreenState extends State<AboutScreen>
                           ),
                           sliver: SliverList(
                             delegate: SliverChildListDelegate([
-                              _AnimatedReveal(
+                              StudioReveal(
                                 animation: _entranceController,
                                 start: 0.0,
                                 end: 0.34,
@@ -340,7 +189,7 @@ class _AboutScreenState extends State<AboutScreen>
                                   children: [
                                     Expanded(
                                       flex: 6,
-                                      child: _AnimatedReveal(
+                                      child: StudioReveal(
                                         animation: _entranceController,
                                         start: 0.08,
                                         end: 0.52,
@@ -356,7 +205,7 @@ class _AboutScreenState extends State<AboutScreen>
                                     const SizedBox(width: AppSpacing.xxl),
                                     Expanded(
                                       flex: 5,
-                                      child: _AnimatedReveal(
+                                      child: StudioReveal(
                                         animation: _entranceController,
                                         start: 0.16,
                                         end: 0.64,
@@ -376,7 +225,7 @@ class _AboutScreenState extends State<AboutScreen>
                                   ],
                                 )
                               else ...[
-                                _AnimatedReveal(
+                                StudioReveal(
                                   animation: _entranceController,
                                   start: 0.08,
                                   end: 0.52,
@@ -389,7 +238,7 @@ class _AboutScreenState extends State<AboutScreen>
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.xxl),
-                                _AnimatedReveal(
+                                StudioReveal(
                                   animation: _entranceController,
                                   start: 0.18,
                                   end: 0.68,
@@ -407,7 +256,7 @@ class _AboutScreenState extends State<AboutScreen>
                                 ),
                               ],
                               const SizedBox(height: AppSpacing.section),
-                              _AnimatedReveal(
+                              StudioReveal(
                                 animation: _entranceController,
                                 start: 0.30,
                                 end: 0.72,
@@ -443,7 +292,7 @@ class _AboutScreenState extends State<AboutScreen>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
-                                      child: _AnimatedReveal(
+                                      child: StudioReveal(
                                         animation: _entranceController,
                                         start: 0.45,
                                         end: 0.90,
@@ -458,7 +307,7 @@ class _AboutScreenState extends State<AboutScreen>
                                     ),
                                     const SizedBox(width: AppSpacing.lg),
                                     Expanded(
-                                      child: _AnimatedReveal(
+                                      child: StudioReveal(
                                         animation: _entranceController,
                                         start: 0.52,
                                         end: 0.96,
@@ -473,7 +322,7 @@ class _AboutScreenState extends State<AboutScreen>
                                   ],
                                 )
                               else ...[
-                                _AnimatedReveal(
+                                StudioReveal(
                                   animation: _entranceController,
                                   start: 0.45,
                                   end: 0.90,
@@ -486,7 +335,7 @@ class _AboutScreenState extends State<AboutScreen>
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.lg),
-                                _AnimatedReveal(
+                                StudioReveal(
                                   animation: _entranceController,
                                   start: 0.54,
                                   end: 0.98,
@@ -499,7 +348,7 @@ class _AboutScreenState extends State<AboutScreen>
                                 ),
                               ],
                               const SizedBox(height: AppSpacing.section),
-                              _AnimatedReveal(
+                              StudioReveal(
                                 animation: _entranceController,
                                 start: 0.62,
                                 end: 1.0,
@@ -526,49 +375,9 @@ class _AboutScreenState extends State<AboutScreen>
   }
 }
 
-/// Smooth staggered opacity & upward glide wrapper respecting reduced-motion accessibility.
-class _AnimatedReveal extends StatelessWidget {
-  final Animation<double> animation;
-  final double start;
-  final double end;
-  final double slideY;
-  final bool reduceMotion;
-  final Widget child;
-
-  const _AnimatedReveal({
-    required this.animation,
-    required this.start,
-    required this.end,
-    required this.slideY,
-    required this.reduceMotion,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (reduceMotion) return child;
-
-    return AnimatedBuilder(
-      animation: animation,
-      child: child,
-      builder: (context, child) {
-        final raw = ((animation.value - start) / (end - start)).clamp(0.0, 1.0);
-        final eased = AppMotion.standard.transform(raw);
-        return Opacity(
-          opacity: eased,
-          child: Transform.translate(
-            offset: Offset(0, (1.0 - eased) * slideY),
-            child: child,
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// Top editorial navigation bar matching Home Screen's tracked VISTONE AI studio identity.
 class _AboutTopBar extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final VoidCallback onBack;
 
   const _AboutTopBar({required this.palette, required this.onBack});
@@ -667,7 +476,7 @@ class _AboutTopBar extends StatelessWidget {
 
 /// Home-aligned serif hero headline paired with the animated warm-gold arched underline.
 class _AboutHeroHeadline extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final Animation<double> progress;
   final bool reduceMotion;
 
@@ -716,23 +525,17 @@ class _AboutHeroHeadline extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        ExcludeSemantics(
-          child: AnimatedBuilder(
-            animation: progress,
-            builder: (context, _) {
-              final raw = reduceMotion
-                  ? 1.0
-                  : ((progress.value - 0.18) / 0.42).clamp(0.0, 1.0);
-              final arcT = AppMotion.emphasized.transform(raw);
-              return CustomPaint(
-                size: const Size(156, 10),
-                painter: _GoldBrushArcPainter(
-                  color: palette.goldAccent,
-                  progress: arcT,
-                ),
-              );
-            },
-          ),
+        AnimatedBuilder(
+          animation: progress,
+          builder: (context, _) {
+            final raw = reduceMotion
+                ? 1.0
+                : ((progress.value - 0.18) / 0.42).clamp(0.0, 1.0);
+            return GoldBrushArc(
+              color: palette.goldAccent,
+              progress: AppMotion.emphasized.transform(raw),
+            );
+          },
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
@@ -750,7 +553,7 @@ class _AboutHeroHeadline extends StatelessWidget {
 /// Home-inspired frosted card featuring an overlapping top circular V-Fan medallion
 /// and an interactive 10-point Monk Skin Tone spectrum bar.
 class _AtelierShowcaseCard extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final Animation<double> progress;
   final bool reduceMotion;
   final int selectedToneIndex;
@@ -797,7 +600,7 @@ class _AtelierShowcaseCard extends StatelessWidget {
                   Positioned.fill(
                     child: ExcludeSemantics(
                       child: CustomPaint(
-                        painter: _CardCornerLeavesPainter(
+                        painter: CardCornerLeavesPainter(
                           color: palette.leafTint,
                         ),
                       ),
@@ -986,7 +789,7 @@ class _AtelierShowcaseCard extends StatelessWidget {
 
 /// Accessible 48x48dp circular stepper button for stepping between MST tiers.
 class _ToneStepButton extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final IconData icon;
   final String semanticLabel;
   final bool enabled;
@@ -1038,7 +841,7 @@ class _ToneStepButton extends StatelessWidget {
 
 /// Single continuous interactive 10-tone spectrum scrubber with keyboard support and >= 48dp hit target.
 class _InteractiveMonkSpectrumBar extends StatefulWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final Animation<double> progress;
   final bool reduceMotion;
   final int selectedIndex;
@@ -1236,7 +1039,7 @@ class _JumpToneIntent extends Intent {
 
 /// Home-aligned section header featuring an icon + Playfair Display heading + subtitle.
 class _SectionHeader extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -1288,7 +1091,7 @@ class _SectionHeader extends StatelessWidget {
 
 /// Three methodology pill-cards directly modeled on Home Screen's Preparation Guide tiles.
 class _MethodSection extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final Animation<double> animation;
   final bool reduceMotion;
   final int? expandedIndex;
@@ -1338,7 +1141,7 @@ class _MethodSection extends StatelessWidget {
           padding: EdgeInsets.only(
             bottom: index == entries.length - 1 ? 0 : AppSpacing.md,
           ),
-          child: _AnimatedReveal(
+          child: StudioReveal(
             animation: animation,
             start: 0.34 + index * 0.08,
             end: (0.76 + index * 0.08).clamp(0.0, 1.0),
@@ -1363,7 +1166,7 @@ class _MethodSection extends StatelessWidget {
 }
 
 class _MethodPillCard extends StatefulWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final String stepNumber;
   final IconData icon;
   final String title;
@@ -1579,7 +1382,7 @@ class _MethodPillCardState extends State<_MethodPillCard> {
 
 /// Deep emerald silk wave banner card mirroring Home Screen's "How Vistone sees colour" anchor card.
 class _PrivacyEmeraldCard extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final Animation<double> progress;
   final bool reduceMotion;
 
@@ -1593,129 +1396,89 @@ class _PrivacyEmeraldCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [palette.bannerStart, palette.bannerEnd],
-        ),
-        borderRadius: BorderRadius.circular(AppRadii.uploadCard),
-        border: Border.all(
-          color: AppColors.sage.withValues(alpha: 0.22),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: palette.bannerStart.withValues(alpha: 0.30),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.uploadCard),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: ExcludeSemantics(
-                child: AnimatedBuilder(
-                  animation: progress,
-                  builder: (context, _) {
-                    return CustomPaint(
-                      painter: _EmeraldWaveRibbonPainter(
-                        progress: reduceMotion ? 1.0 : progress.value,
-                      ),
-                    );
-                  },
+    return EmeraldWaveBannerCard(
+      palette: palette,
+      progress: progress,
+      reduceMotion: reduceMotion,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Icon(
+                LucideIcons.shieldCheck,
+                color: AppColors.marigold,
+                size: 24,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Container(
+                width: 1,
+                height: 22,
+                color: AppColors.textInverse.withValues(alpha: 0.24),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(
+                    'Respectfully Private & Offline',
+                    style: textTheme.titleLarge?.copyWith(
+                      color: palette.onBannerText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'All facial detection, pixel classification, and color matching run completely offline inside the app sandbox. No image is uploaded, indexed, or shared with third parties.',
+            style: textTheme.bodyMedium?.copyWith(
+              color: palette.onBannerMuted,
+              height: 1.45,
             ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.textInverse.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(
+                color: AppColors.textInverse.withValues(alpha: 0.22),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 5,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Icon(
-                        LucideIcons.shieldCheck,
-                        color: AppColors.marigold,
-                        size: 24,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Container(
-                        width: 1,
-                        height: 22,
-                        color: AppColors.textInverse.withValues(alpha: 0.24),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Semantics(
-                          container: true,
-                          header: true,
-                          child: Text(
-                            'Respectfully Private & Offline',
-                            style: textTheme.titleLarge?.copyWith(
-                              color: palette.onBannerText,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  const Icon(
+                    LucideIcons.lock,
+                    size: 13,
+                    color: AppColors.marigold,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'All facial detection, pixel classification, and color matching run completely offline inside the app sandbox. No image is uploaded, indexed, or shared with third parties.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: palette.onBannerMuted,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppColors.textInverse.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                      border: Border.all(
-                        color: AppColors.textInverse.withValues(alpha: 0.22),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            LucideIcons.lock,
-                            size: 13,
-                            color: AppColors.marigold,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              '100% ON-DEVICE SANDBOX',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: palette.onBannerText,
-                                letterSpacing: 1.1,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      '100% ON-DEVICE SANDBOX',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: palette.onBannerText,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1723,7 +1486,7 @@ class _PrivacyEmeraldCard extends StatelessWidget {
 
 /// Editorial Lead Architect & Developer card matching Home Screen's silk cards & interactive pill links.
 class _DeveloperAtelierCard extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final Future<bool> Function(Uri url, {LaunchMode mode})? urlLauncher;
 
   const _DeveloperAtelierCard({required this.palette, this.urlLauncher});
@@ -1957,7 +1720,7 @@ class _DeveloperAtelierCard extends StatelessWidget {
 
 /// Tactile interactive link row meeting >= 48dp hit target height and studio contrast standards.
 class _StudioLinkTile extends StatefulWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final IconData icon;
   final String label;
   final String semanticLabel;
@@ -2065,7 +1828,7 @@ class _StudioLinkTileState extends State<_StudioLinkTile> {
 
 /// Primary CTA + Home-matched bottom status lockup.
 class _AboutFooterSection extends StatelessWidget {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final VoidCallback onStartAnalysis;
 
   const _AboutFooterSection({
@@ -2076,11 +1839,6 @@ class _AboutFooterSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final statusStyle = textTheme.labelSmall?.copyWith(
-      color: palette.heroInk,
-      letterSpacing: 1.5,
-      fontWeight: FontWeight.w600,
-    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -2101,283 +1859,15 @@ class _AboutFooterSection extends StatelessWidget {
           style: textTheme.bodySmall?.copyWith(color: palette.bodyInk),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Semantics(
-          container: true,
-          label: 'Vistone AI, On-device colour studio',
-          child: ExcludeSemantics(
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: palette.accentForest,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const SizedBox(width: 7, height: 7),
-                ),
-                Text('VISTONE AI', style: statusStyle),
-                Text('·', style: statusStyle),
-                Text('ON-DEVICE COLOUR STUDIO', style: statusStyle),
-              ],
-            ),
-          ),
-        ),
+        StudioFooterLockup(palette: palette),
       ],
     );
   }
 }
 
-/// Draws Home Screen's layered concentric botanical discs, subtle corner leaves, and gold diamond stars.
-class _AboutAtmospherePainter extends CustomPainter {
-  final _AboutStudioPalette palette;
-  final double progress;
-  final double scrollOffset;
-
-  _AboutAtmospherePainter({
-    required this.palette,
-    required this.progress,
-    required this.scrollOffset,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final easeIn = AppMotion.standard.transform(
-      (progress / 0.5).clamp(0.0, 1.0),
-    );
-    final parallaxY = -(scrollOffset * 0.12).clamp(-60.0, 60.0);
-
-    // 1. Top-right concentric layered circles mirroring Home Screen backdrop
-    final discOrigin = Offset(
-      size.width * 0.94,
-      size.height * 0.04 + parallaxY,
-    );
-    final baseRadius = math.min(size.width, size.height) * 0.54;
-
-    canvas.drawCircle(
-      discOrigin,
-      baseRadius * 1.12 * (0.94 + 0.06 * easeIn),
-      Paint()
-        ..color = palette.discOuter.withValues(
-          alpha: palette.discOuter.a * easeIn,
-        ),
-    );
-    canvas.drawCircle(
-      discOrigin + Offset(-baseRadius * 0.06, baseRadius * 0.06),
-      baseRadius * 0.80 * (0.94 + 0.06 * easeIn),
-      Paint()
-        ..color = palette.discMid.withValues(alpha: palette.discMid.a * easeIn),
-    );
-    canvas.drawCircle(
-      discOrigin + Offset(-baseRadius * 0.11, baseRadius * 0.11),
-      baseRadius * 0.48 * (0.94 + 0.06 * easeIn),
-      Paint()
-        ..color = palette.discInner.withValues(
-          alpha: palette.discInner.a * easeIn,
-        ),
-    );
-
-    // 2. Subtle bottom-left eucalyptus leaves echoing Home Screen border foliage
-    final leafPaint = Paint()
-      ..color = palette.leafTint.withValues(alpha: palette.leafTint.a * easeIn)
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    _drawLeafCluster(
-      canvas,
-      paint: leafPaint,
-      origin: Offset(-size.width * 0.04, size.height * 0.80 - parallaxY * 0.5),
-      scale: math.min(size.width, size.height) / 420.0,
-      rotation: 0.40,
-    );
-
-    // 3. 4-point editorial diamond sparkle accents
-    final starT = Curves.easeOutBack.transform(
-      ((progress - 0.35) / 0.4).clamp(0.0, 1.0),
-    );
-    if (starT > 0.01) {
-      final starPaint = Paint()
-        ..color = palette.goldAccent.withValues(
-          alpha: 0.78 * starT.clamp(0.0, 1.0),
-        )
-        ..style = PaintingStyle.fill;
-      _drawFourPointStar(
-        canvas,
-        Offset(size.width * 0.84, size.height * 0.19 + parallaxY * 0.6),
-        6.0 * starT.clamp(0.0, 1.15),
-        starPaint,
-      );
-      _drawFourPointStar(
-        canvas,
-        Offset(size.width * 0.78, size.height * 0.23 + parallaxY * 0.6),
-        3.5 * starT.clamp(0.0, 1.15),
-        starPaint,
-      );
-    }
-  }
-
-  void _drawLeafCluster(
-    Canvas canvas, {
-    required Paint paint,
-    required Offset origin,
-    required double scale,
-    required double rotation,
-  }) {
-    canvas.save();
-    canvas.translate(origin.dx, origin.dy);
-    canvas.rotate(rotation);
-    canvas.scale(scale);
-
-    const leaves = [
-      (dx: 0.0, dy: 0.0, rot: -0.25, len: 112.0),
-      (dx: 28.0, dy: -36.0, rot: 0.18, len: 92.0),
-      (dx: -12.0, dy: -66.0, rot: -0.45, len: 74.0),
-    ];
-    for (final l in leaves) {
-      canvas.save();
-      canvas.translate(l.dx, l.dy);
-      canvas.rotate(l.rot);
-      final path = Path()
-        ..moveTo(0, 0)
-        ..quadraticBezierTo(-l.len * 0.28, -l.len * 0.45, 0, -l.len)
-        ..quadraticBezierTo(l.len * 0.28, -l.len * 0.45, 0, 0)
-        ..close();
-      canvas.drawPath(path, paint);
-      canvas.restore();
-    }
-    canvas.restore();
-  }
-
-  void _drawFourPointStar(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Paint paint,
-  ) {
-    final path = Path()
-      ..moveTo(center.dx, center.dy - radius)
-      ..quadraticBezierTo(center.dx, center.dy, center.dx + radius, center.dy)
-      ..quadraticBezierTo(center.dx, center.dy, center.dx, center.dy + radius)
-      ..quadraticBezierTo(center.dx, center.dy, center.dx - radius, center.dy)
-      ..quadraticBezierTo(center.dx, center.dy, center.dx, center.dy - radius)
-      ..close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AboutAtmospherePainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.scrollOffset != scrollOffset ||
-      oldDelegate.palette != palette;
-}
-
-/// Subtle translucent corner leaves inside the frosted Atelier card.
-class _CardCornerLeavesPainter extends CustomPainter {
-  final Color color;
-
-  _CardCornerLeavesPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    // Top-left gentle leaf pair
-    canvas.save();
-    canvas.translate(-10, 48);
-    canvas.rotate(0.65);
-    _drawLeaf(canvas, paint, 82);
-    canvas.translate(16, -24);
-    canvas.rotate(0.32);
-    _drawLeaf(canvas, paint, 62);
-    canvas.restore();
-
-    // Bottom-right gentle leaf pair
-    canvas.save();
-    canvas.translate(size.width + 8, size.height - 22);
-    canvas.rotate(-2.4);
-    _drawLeaf(canvas, paint, 90);
-    canvas.translate(14, -24);
-    canvas.rotate(0.28);
-    _drawLeaf(canvas, paint, 68);
-    canvas.restore();
-  }
-
-  void _drawLeaf(Canvas canvas, Paint paint, double len) {
-    final path = Path()
-      ..moveTo(0, 0)
-      ..quadraticBezierTo(-len * 0.28, -len * 0.45, 0, -len)
-      ..quadraticBezierTo(len * 0.28, -len * 0.45, 0, 0)
-      ..close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _CardCornerLeavesPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-/// Flowing translucent emerald waves across the Deep Emerald banner card (mirrors Home bottom card).
-class _EmeraldWaveRibbonPainter extends CustomPainter {
-  final double progress;
-
-  _EmeraldWaveRibbonPainter({required this.progress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final slide = (1.0 - AppMotion.standard.transform(progress)) * 28.0;
-
-    final ribbon1 = Path()
-      ..moveTo(size.width * 0.48 + slide, size.height)
-      ..quadraticBezierTo(
-        size.width * 0.64,
-        size.height * 0.42,
-        size.width * 0.96,
-        size.height * 0.08,
-      )
-      ..lineTo(size.width, size.height * 0.16)
-      ..quadraticBezierTo(
-        size.width * 0.78,
-        size.height * 0.56,
-        size.width * 0.72 + slide,
-        size.height,
-      )
-      ..close();
-
-    canvas.drawPath(
-      ribbon1,
-      Paint()..color = AppColors.sage.withValues(alpha: 0.16),
-    );
-
-    final ribbon2 = Path()
-      ..moveTo(size.width * 0.62 + slide, size.height)
-      ..quadraticBezierTo(
-        size.width * 0.76,
-        size.height * 0.54,
-        size.width,
-        size.height * 0.34,
-      )
-      ..lineTo(size.width, size.height)
-      ..close();
-
-    canvas.drawPath(
-      ribbon2,
-      Paint()..color = AppColors.sage.withValues(alpha: 0.11),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _EmeraldWaveRibbonPainter oldDelegate) =>
-      oldDelegate.progress != progress;
-}
-
 /// Compact vector Vistone V-Fan swatch medallion matching the Home Header brand emblem.
 class _AboutSwatchFanPainter extends CustomPainter {
-  final _AboutStudioPalette palette;
+  final VistoneStudioPalette palette;
   final double progress;
 
   _AboutSwatchFanPainter({required this.palette, required this.progress});
@@ -2490,42 +1980,4 @@ class _AboutSwatchFanPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AboutSwatchFanPainter oldDelegate) =>
       oldDelegate.progress != progress || oldDelegate.palette != palette;
-}
-
-/// Draws the warm arched gold stroke beneath italic editorial typography.
-class _GoldBrushArcPainter extends CustomPainter {
-  final Color color;
-  final double progress;
-
-  _GoldBrushArcPainter({required this.color, required this.progress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0.01) return;
-
-    final path = Path()
-      ..moveTo(0, size.height * 0.72)
-      ..quadraticBezierTo(
-        size.width * 0.45,
-        size.height * 0.05,
-        size.width,
-        size.height * 0.56,
-      );
-
-    final metric = path.computeMetrics().first;
-    final extracted = metric.extractPath(0, metric.length * progress);
-
-    canvas.drawPath(
-      extracted,
-      Paint()
-        ..color = color.withValues(alpha: 0.90)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 2.6,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _GoldBrushArcPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.color != color;
 }
