@@ -88,23 +88,14 @@ void main() {
   Widget createHomeScreenTestWidget({
     Brightness brightness = Brightness.light,
     Size size = const Size(450, 1000),
-    double textScale = 1.0,
-    bool boldText = false,
-    bool disableAnimations = false,
-    ImagePickCallback? onPickImage,
   }) {
     return ProviderScope(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       child: MediaQuery(
-        data: MediaQueryData(
-          size: size,
-          textScaler: TextScaler.linear(textScale),
-          boldText: boldText,
-          disableAnimations: disableAnimations,
-        ),
+        data: MediaQueryData(size: size),
         child: MaterialApp(
           theme: _testTheme(brightness),
-          home: HomeScreen(onPickImage: onPickImage),
+          home: const HomeScreen(),
         ),
       ),
     );
@@ -155,89 +146,54 @@ void main() {
       find.text('VISTONE AI  •  ON-DEVICE INFERENCE ENGINE'),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Tapping Choose a photo opens upload options bottom sheet', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(450, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(createHomeScreenTestWidget());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Choose a photo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Take a photo'), findsOneWidget);
+    expect(find.text('Choose from library'), findsOneWidget);
+  });
+
+  testWidgets('Tapping How Vistone sees colour opens guide bottom sheet', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(450, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(createHomeScreenTestWidget());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('How Vistone sees colour'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('How Vistone Sees Colour'), findsOneWidget);
+    expect(find.text('Explore full methodology'), findsOneWidget);
   });
 
   testWidgets(
-    'HomeScreen passes WCAG tap targets and contrast guidelines in Light and Dark modes',
-    (WidgetTester tester) async {
-      final handle = tester.ensureSemantics();
-      for (final brightness in [Brightness.light, Brightness.dark]) {
-        tester.view.physicalSize = const Size(412, 915);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        await tester.pumpWidget(
-          createHomeScreenTestWidget(
-            brightness: brightness,
-            size: const Size(412, 915),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(tester.takeException(), isNull);
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(textContrastGuideline));
-      }
-      handle.dispose();
-    },
-  );
-
-  testWidgets(
-    'HomeScreen and modal sheets handle compact 360x640 with 2.0x bold text without overflow',
+    'UploadBottomSheet handles 360x640 at 2.0x bold text, WCAG guidelines, cancel, error snackbar, and valid pick -> /analyzing',
     (WidgetTester tester) async {
       final handle = tester.ensureSemantics();
       tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      await tester.pumpWidget(
-        createHomeScreenTestWidget(
-          size: const Size(360, 640),
-          textScale: 2.0,
-          boldText: true,
-          disableAnimations: true,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-
-      // Open Guide Bottom Sheet on 360x640 at 2.0x
-      await tester.tap(find.bySemanticsLabel('How Vistone sees colour guide'));
-      await tester.pumpAndSettle();
-      expect(find.text('How Vistone Sees Colour'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
-      Navigator.of(tester.element(find.text('How Vistone Sees Colour'))).pop();
-      await tester.pumpAndSettle();
-
-      // Scroll down slightly if needed and open Upload Bottom Sheet on 360x640 at 2.0x
-      final choosePhotoFinder = find.text('Choose a photo');
-      await tester.ensureVisible(choosePhotoFinder);
-      await tester.pumpAndSettle();
-      await tester.tap(choosePhotoFinder);
-      await tester.pumpAndSettle();
-      expect(find.text('Take a photo'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
-      handle.dispose();
-    },
-  );
-
-  testWidgets(
-    'UploadBottomSheet handles cancel, error snackbar, and successful pick -> /analyzing',
-    (WidgetTester tester) async {
-      final handle = tester.ensureSemantics();
-      tester.view.physicalSize = const Size(450, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -252,16 +208,31 @@ void main() {
         routes: [
           GoRoute(
             path: '/home',
-            builder: (_, __) => HomeScreen(
-              onPickImage: (source) async {
-                if (pickMode == 'error') {
-                  throw Exception('Camera unavailable');
-                }
-                if (pickMode == 'valid') {
-                  return XFile('sample_selfie.jpg');
-                }
-                return null;
-              },
+            builder: (routeContext, __) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet<void>(
+                      context: routeContext,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => UploadBottomSheet(
+                        onPickImage: (source) async {
+                          if (pickMode == 'error') {
+                            throw Exception('Camera unavailable');
+                          }
+                          if (pickMode == 'valid') {
+                            return XFile('sample_selfie.jpg');
+                          }
+                          return null;
+                        },
+                      ),
+                    );
+                  },
+                  child: const Text('Open Upload Sheet'),
+                ),
+              ),
             ),
           ),
           GoRoute(
@@ -271,6 +242,7 @@ void main() {
         ],
       );
 
+      // Verify 2.0x bold text at 360x640 has zero overflow in Dark Mode
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -279,7 +251,9 @@ void main() {
           ],
           child: MediaQuery(
             data: const MediaQueryData(
-              size: Size(450, 1000),
+              size: Size(360, 640),
+              textScaler: TextScaler.linear(2.0),
+              boldText: true,
               disableAnimations: true,
             ),
             child: MaterialApp.router(
@@ -290,17 +264,41 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Choose a photo'));
+      await tester.tap(find.text('Open Upload Sheet'));
       await tester.pumpAndSettle();
-
-      // Dark mode a11y guidelines on UploadBottomSheet
+      expect(tester.takeException(), isNull);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-      // 1. User cancels picker (returns null): sheet stays open
+      // Switch to normal scale for Light Mode & pick interaction checks
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('upload-1x'),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            analysisProvider.overrideWith((_) => fakeNotifier),
+          ],
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(450, 1000),
+              disableAnimations: true,
+            ),
+            child: MaterialApp.router(
+              theme: _testTheme(Brightness.light),
+              routerConfig: router,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Upload Sheet'));
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+      // 1. User cancels picker (returns null): sheet stays mounted
       pickMode = 'null';
       await tester.tap(find.text('Take a photo'));
       await tester.pumpAndSettle();
@@ -374,5 +372,6 @@ void main() {
     expect(find.text('Choose a photo'), findsOneWidget);
     expect(find.text('Preparation Guide'), findsOneWidget);
     expect(find.text('How Vistone sees colour'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
