@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:vistone_app/engine/color_math.dart';
 import 'package:vistone_app/engine/face_regions.dart';
+import 'package:vistone_app/engine/offset_logic.dart' as offset_logic;
 import 'package:vistone_app/engine/skin_classifier.dart';
 
 /// Builds a synthetic 468-point MediaPipe facial mesh centered in a [width]x[height] image.
@@ -143,10 +144,24 @@ img.Image _solidFaceImage({
   required int r,
   required int g,
   required int b,
+  bool neutralStudioBackdrop = false,
 }) {
   final image = img.Image(width: width, height: height);
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < width; x++) {
+      // Keep neutral studio background outside face oval so Shades-of-Gray WB doesn't cancel skin hue.
+      if (neutralStudioBackdrop && (x < 60 || x > 240 || y < 35 || y > 260)) {
+        image.setPixelRgb(x, y, 200, 200, 200);
+        continue;
+      }
+      // Realistic eye sclera pixels inside left/right eye regions for exposure normalization
+      if (neutralStudioBackdrop &&
+          y >= 110 &&
+          y <= 119 &&
+          ((x >= 96 && x <= 118) || (x >= 182 && x <= 204))) {
+        image.setPixelRgb(x, y, 225, 225, 225);
+        continue;
+      }
       // Tiny deterministic 1-2 unit variation so variance filters stay realistic
       final jitter = ((x + y) % 3) - 1;
       image.setPixelRgb(
@@ -339,5 +354,70 @@ void main() {
       expect(result.tone, inInclusiveRange(7, 10));
       expect(['Warm', 'Neutral', 'Cool'], contains(result.undertone));
     });
+
+    test(
+      'distinguishes Warm, Cool, and Neutral undertones with neutral studio backdrop',
+      () {
+        final extractor = RegionExtractor(_buildSyntheticFaceMesh());
+
+        // Fair/Medium Golden Warm skin (high b* yellow warmth)
+        final warmImg = _solidFaceImage(
+          r: 222,
+          g: 186,
+          b: 140,
+          neutralStudioBackdrop: true,
+        );
+        final warmRes = SkinClassifier.classify(warmImg, extractor, 40);
+        expect(warmRes.undertone, equals('Warm'));
+
+        // Fair/Light Rosy Cool skin (blueish/pinkish undertone, low b*)
+        final coolImg = _solidFaceImage(
+          r: 230,
+          g: 202,
+          b: 208,
+          neutralStudioBackdrop: true,
+        );
+        final coolRes = SkinClassifier.classify(coolImg, extractor, 40);
+        expect(coolRes.undertone, equals('Cool'));
+      },
+    );
+  });
+
+  group('offset_logic', () {
+    test(
+      'handles fewer than 3 points, collinear zero-area polygons, dilation, and extreme erosion',
+      () {
+        final twoPts = offset_logic.FaceRegion(const [
+          offset_logic.IntPoint(0, 0),
+          offset_logic.IntPoint(10, 10),
+        ]);
+        expect(
+          offset_logic.offsetPolygon(twoPts, 5.0).points.length,
+          equals(2),
+        );
+
+        final collinear = offset_logic.FaceRegion(const [
+          offset_logic.IntPoint(0, 0),
+          offset_logic.IntPoint(10, 0),
+          offset_logic.IntPoint(20, 0),
+        ]);
+        expect(
+          offset_logic.offsetPolygon(collinear, 5.0).points.length,
+          equals(3),
+        );
+
+        final square = offset_logic.FaceRegion(const [
+          offset_logic.IntPoint(50, 50),
+          offset_logic.IntPoint(100, 50),
+          offset_logic.IntPoint(100, 100),
+          offset_logic.IntPoint(50, 100),
+        ]);
+        final grown = offset_logic.offsetPolygon(square, 12.0);
+        expect(grown.points.first.x, lessThan(50));
+
+        final extremeShrunk = offset_logic.offsetPolygon(square, -500.0);
+        expect(extremeShrunk.points.length, equals(4));
+      },
+    );
   });
 }

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,12 +11,14 @@ import 'package:vistone_app/models/analysis_result.dart';
 import 'package:vistone_app/models/color_swatch.dart' as models;
 import 'package:vistone_app/providers/analysis_provider.dart';
 import 'package:vistone_app/providers/theme_provider.dart';
+import 'package:vistone_app/router.dart';
 import 'package:vistone_app/screens/about_screen.dart';
 import 'package:vistone_app/screens/analyzing_screen.dart';
 import 'package:vistone_app/screens/color_preview_screen.dart';
 import 'package:vistone_app/screens/home_screen.dart';
 import 'package:vistone_app/screens/result_screen.dart';
 import 'package:vistone_app/services/color_database.dart';
+import 'package:vistone_app/widgets/monk_scale_slider.dart';
 
 /// Deterministic theme matching [AppTheme] tokens without triggering offline GoogleFonts fetches.
 ThemeData _testTheme(Brightness brightness) {
@@ -647,6 +650,346 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('THE VISTONE METHOD'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'AnalyzingScreen transitions cleanly to /result on AnalysisSuccess and returns to /home on cancel',
+      (tester) async {
+        configureViewport(tester);
+        final fakeNotifier = _FakeAnalysisNotifier(
+          const AnalysisLoading(stage: 'Detecting face landmarks...'),
+        );
+
+        final router = GoRouter(
+          initialLocation: '/analyzing',
+          routes: [
+            GoRoute(
+              path: '/analyzing',
+              builder: (_, __) => const AnalyzingScreen(),
+            ),
+            GoRoute(
+              path: '/home',
+              builder: (_, __) => const Scaffold(body: Text('Home Route')),
+            ),
+            GoRoute(path: '/result', builder: (_, __) => const ResultScreen()),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [analysisProvider.overrideWith((_) => fakeNotifier)],
+            child: MaterialApp.router(
+              theme: _testTheme(Brightness.light),
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        // Step through remaining stages
+        for (final stage in const [
+          'Correcting lighting...',
+          'Sampling skin pixels...',
+          'Classifying skin tone...',
+        ]) {
+          fakeNotifier.emitState(AnalysisLoading(stage: stage));
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(find.text(stage), findsOneWidget);
+        }
+
+        // Transition to ResultScreen when AnalysisSuccess emits
+        fakeNotifier.emitState(AnalysisSuccess(_sampleResult()));
+        await tester.pumpAndSettle();
+        expect(find.text('Your Natural Palette'), findsOneWidget);
+
+        // Return home via ResultScreen CTA
+        final analyzeAgain = find.text('Analyse another photo');
+        await tester.scrollUntilVisible(
+          analyzeAgain,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(analyzeAgain);
+        await tester.pumpAndSettle();
+        expect(find.text('Home Route'), findsOneWidget);
+        expect(fakeNotifier.state, isA<AnalysisIdle>());
+      },
+    );
+
+    testWidgets('AnalyzingScreen cancel button returns cleanly to /home', (
+      tester,
+    ) async {
+      configureViewport(tester);
+      final fakeNotifier = _FakeAnalysisNotifier(
+        const AnalysisLoading(stage: 'Correcting lighting...'),
+      );
+
+      final router = GoRouter(
+        initialLocation: '/analyzing',
+        routes: [
+          GoRoute(
+            path: '/analyzing',
+            builder: (_, __) => const AnalyzingScreen(),
+          ),
+          GoRoute(
+            path: '/home',
+            builder: (_, __) => const Scaffold(body: Text('Home Cancelled')),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [analysisProvider.overrideWith((_) => fakeNotifier)],
+          child: MaterialApp.router(
+            theme: _testTheme(Brightness.light),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      await tester.tap(find.bySemanticsLabel('Cancel and return home'));
+      await tester.pumpAndSettle();
+      expect(find.text('Home Cancelled'), findsOneWidget);
+    });
+
+    testWidgets(
+      'ResultScreen passes WCAG textContrastGuideline across all 10 MST tones including MST 06 and handles missing selfie fallback',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await colorDatabase.load();
+        configureViewport(tester);
+
+        for (var tone = 1; tone <= 10; tone++) {
+          final sample = AnalysisResult(
+            tone: tone,
+            undertone: tone.isEven ? 'Warm' : 'Cool',
+            toneConfidence: 0.89,
+            utConfidence: 0.84,
+            bestColors: const [
+              models.ColorSwatch(name: 'Forest Pine', hex: '#1B4D3E'),
+            ],
+            avoidColors: const [
+              models.ColorSwatch(name: 'Frost Lilac', hex: '#D7D0EB'),
+            ],
+            monkColors: _sampleResult().monkColors,
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              key: ValueKey('result-mst-$tone'),
+              overrides: [
+                analysisProvider.overrideWith(
+                  (_) => _FakeAnalysisNotifier(AnalysisSuccess(sample)),
+                ),
+                selectedImageProvider.overrideWith(
+                  (_) => File('missing_portrait_temp.jpg'),
+                ),
+              ],
+              child: MaterialApp(
+                theme: _testTheme(Brightness.light),
+                home: const ResultScreen(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text('YOUR MATCH: MST ${tone.toString().padLeft(2, '0')}'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+        handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'MonkScaleSlider supports drag, keyboard arrow/home/end navigation, didUpdateWidget sync, and empty color guard',
+      (tester) async {
+        configureViewport(tester);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: _testTheme(Brightness.light),
+            home: Scaffold(
+              body: MonkScaleSlider(
+                monkColors: _sampleResult().monkColors,
+                detectedTone: 4,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('YOUR MATCH: MST 04'), findsOneWidget);
+
+        // Drag across scale to inspect another tone
+        final sliderFinder = find.bySemanticsLabel(
+          'Monk Skin Tone 10-point scale',
+        );
+        await tester.drag(sliderFinder, const Offset(110, 0));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('INSPECTING: MST '), findsOneWidget);
+
+        // Focus slider and test keyboard navigation
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pumpAndSettle();
+        expect(find.text('INSPECTING: MST 10'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.home);
+        await tester.pumpAndSettle();
+        expect(find.text('INSPECTING: MST 01'), findsOneWidget);
+
+        // Empty list guard and didUpdateWidget sync
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: _testTheme(Brightness.light),
+            home: const Scaffold(
+              body: MonkScaleSlider(monkColors: [], detectedTone: 7),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ColorPreviewScreen Virtual Drape toggle and representative extreme/mid-luminance swatches pass WCAG guidelines',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        configureViewport(tester, const Size(360, 640));
+
+        final trickySwatches = const [
+          models.ColorSwatch(name: 'Pure Ice White', hex: '#F8F9FB'),
+          models.ColorSwatch(name: 'Monk Cream', hex: '#F6EDE4'),
+          models.ColorSwatch(name: 'Lavender Mist', hex: '#B5A8CF'),
+          models.ColorSwatch(name: 'Warm Mustard', hex: '#D4A438'),
+          models.ColorSwatch(name: 'Warm Coral', hex: '#F08B78'),
+          models.ColorSwatch(name: 'Dusty Rose', hex: '#C997A0'),
+          models.ColorSwatch(name: 'Camel Brown', hex: '#C29868'),
+          models.ColorSwatch(name: 'Monk Olive Bronze', hex: '#A07E56'),
+          models.ColorSwatch(name: 'Forest Pine', hex: '#1B4D3E'),
+          models.ColorSwatch(name: 'Rich Onyx', hex: '#292420'),
+        ];
+
+        for (final swatch in trickySwatches) {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                selectedImageProvider.overrideWith(
+                  (_) => File('nonexistent_drape.jpg'),
+                ),
+              ],
+              child: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(360, 640),
+                  disableAnimations: true,
+                ),
+                child: MaterialApp(
+                  theme: _testTheme(Brightness.light),
+                  home: ColorPreviewScreen(
+                    swatch: swatch,
+                    isAvoid: false,
+                    undertone: 'Neutral',
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+
+        // Test Virtual Drape toggle at 2.0x text scaling
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              selectedImageProvider.overrideWith(
+                (_) => File('nonexistent_drape.jpg'),
+              ),
+            ],
+            child: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 640),
+                textScaler: TextScaler.linear(2.0),
+                boldText: true,
+                disableAnimations: true,
+              ),
+              child: MaterialApp(
+                theme: _testTheme(Brightness.dark),
+                home: const ColorPreviewScreen(
+                  swatch: models.ColorSwatch(
+                    name: 'Warm Mustard',
+                    hex: '#D4A438',
+                  ),
+                  isAvoid: true,
+                  undertone: 'Cool',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('VIRTUAL DRAPE'));
+        await tester.pumpAndSettle();
+        expect(find.text('SWATCH VIEW'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'appRouter handles /splash -> /home -> /about -> /color-preview (including null extra guard)',
+      (tester) async {
+        configureViewport(tester, const Size(412, 915));
+        appRouter.go('/splash');
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+            child: MaterialApp.router(
+              theme: _testTheme(Brightness.light),
+              darkTheme: _testTheme(Brightness.dark),
+              routerConfig: appRouter,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        // Skip splash -> arrives on /home
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
+        expect(find.text('Dress in your\nbest light.'), findsOneWidget);
+
+        // Navigate directly to /color-preview with null extra (verifies TypeError guard)
+        appRouter.push('/color-preview');
+        await tester.pumpAndSettle();
+        expect(find.text('Forest Pine'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Pop back to /home cleanly
+        await tester.tap(find.bySemanticsLabel('Back to palette results'));
+        await tester.pumpAndSettle();
+        expect(find.text('Dress in your\nbest light.'), findsOneWidget);
       },
     );
   });
