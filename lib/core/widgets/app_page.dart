@@ -22,11 +22,13 @@ class AppPageBackdrop extends StatelessWidget {
         Positioned(
           top: -80,
           right: -60,
-          child: _BlurredDisc(
-            color: isDark
-                ? AppColors.forest.withValues(alpha: 0.3)
-                : const Color(0xFFE5EFE7),
-            size: 320,
+          child: ExcludeSemantics(
+            child: _BlurredDisc(
+              color: isDark
+                  ? AppColors.forest.withValues(alpha: 0.3)
+                  : const Color(0xFFE5EFE7),
+              size: 320,
+            ),
           ),
         ),
         child,

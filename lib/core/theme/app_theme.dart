@@ -221,7 +221,7 @@ class AppTheme {
         brightness: brightness,
         primary: isDark ? AppColors.sage : AppColors.forest,
         onPrimary: isDark ? AppColors.ink : AppColors.textInverse,
-        secondary: isDark ? AppColors.clay : const Color(0xFFB34D32),
+        secondary: isDark ? const Color(0xFFE58C72) : const Color(0xFFB34D32),
         onSecondary: isDark ? AppColors.ink : AppColors.textInverse,
         error: AppColors.error,
         onError: AppColors.textInverse,

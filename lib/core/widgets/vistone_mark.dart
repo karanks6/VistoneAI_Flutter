@@ -12,29 +12,35 @@ class VistoneMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = inverted ? AppColors.textInverse : AppColors.forest;
     final foreground = inverted ? AppColors.forestDeep : AppColors.textInverse;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: base,
-        borderRadius: BorderRadius.circular(size * .34),
-        boxShadow: inverted
-            ? null
-            : [
-                BoxShadow(
-                  color: AppColors.forest.withValues(alpha: .2),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-      ),
-      child: Text(
-        'V',
-        style: GoogleFonts.dmSerifDisplay(
-          fontSize: size * .62,
-          height: .9,
-          color: foreground,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: size, minHeight: size),
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: base,
+          borderRadius: BorderRadius.circular(size * .34),
+          boxShadow: inverted
+              ? null
+              : [
+                  BoxShadow(
+                    color: AppColors.forest.withValues(alpha: .2),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'V',
+            style: GoogleFonts.dmSerifDisplay(
+              fontSize: size * .62,
+              height: .9,
+              color: foreground,
+            ),
+          ),
         ),
       ),
     );

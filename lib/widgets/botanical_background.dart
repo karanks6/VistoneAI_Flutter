@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import 'dart:math' as math;
 
-/// A custom widget that draws elegant, organic botanical branches 
+/// A custom widget that draws elegant, organic botanical branches
 /// (similar to the provided design inspiration) as a background decoration.
 class BotanicalBackground extends StatelessWidget {
   final Widget child;
@@ -20,15 +20,20 @@ class BotanicalBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Stack(
       children: [
         // Background color / content can go behind if needed, but here we just draw on top of nothing
         Positioned.fill(
-          child: CustomPaint(
-            painter: _BotanicalPainter(
-              color: AppColors.sageGreen.withValues(alpha: opacity),
-              showTopRight: showTopRight,
-              showBottomLeft: showBottomLeft,
+          child: ExcludeSemantics(
+            child: CustomPaint(
+              painter: _BotanicalPainter(
+                color: isDark
+                    ? AppColors.sage.withValues(alpha: opacity * 0.4)
+                    : AppColors.sageGreen.withValues(alpha: opacity),
+                showTopRight: showTopRight,
+                showBottomLeft: showBottomLeft,
+              ),
             ),
           ),
         ),
@@ -105,7 +110,14 @@ class _BotanicalPainter extends CustomPainter {
     _drawLeaf(canvas, paint, dx: 145, dy: -290, angle: 0.1, size: 1.1);
   }
 
-  void _drawLeaf(Canvas canvas, Paint paint, {required double dx, required double dy, required double angle, required double size}) {
+  void _drawLeaf(
+    Canvas canvas,
+    Paint paint, {
+    required double dx,
+    required double dy,
+    required double angle,
+    required double size,
+  }) {
     canvas.save();
     canvas.translate(dx, dy);
     canvas.rotate(angle);
@@ -117,7 +129,7 @@ class _BotanicalPainter extends CustomPainter {
     path.quadraticBezierTo(-40, -40, 0, -100);
     // Curve back down to the base
     path.quadraticBezierTo(40, -40, 0, 0);
-    
+
     canvas.drawPath(path, paint);
     canvas.restore();
   }

@@ -15,11 +15,17 @@ CustomTransitionPage<void> _page(GoRouterState state, Widget child) {
     transitionDuration: const Duration(milliseconds: 250),
     reverseTransitionDuration: const Duration(milliseconds: 200),
     transitionsBuilder: (context, animation, secondaryAnimation, page) {
-      final curve = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      final curve = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
       return FadeTransition(
         opacity: curve,
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero).animate(curve),
+          position: Tween<Offset>(
+            begin: const Offset(0.04, 0),
+            end: Offset.zero,
+          ).animate(curve),
           child: page,
         ),
       );
@@ -49,13 +55,25 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/color-preview',
       pageBuilder: (context, state) {
-        final extra = state.extra as Map<String, dynamic>;
+        final extra = state.extra is Map<String, dynamic>
+            ? state.extra as Map<String, dynamic>
+            : const <String, dynamic>{};
+        final swatch = extra['swatch'] is models.ColorSwatch
+            ? extra['swatch'] as models.ColorSwatch
+            : const models.ColorSwatch(name: 'Forest Pine', hex: '#24564D');
+        final isAvoid = extra['isAvoid'] is bool
+            ? extra['isAvoid'] as bool
+            : false;
+        final undertone = extra['undertone'] is String
+            ? extra['undertone'] as String
+            : 'Neutral';
+
         return _page(
           state,
           ColorPreviewScreen(
-            swatch: extra['swatch'] as models.ColorSwatch,
-            isAvoid: extra['isAvoid'] as bool,
-            undertone: extra['undertone'] as String,
+            swatch: swatch,
+            isAvoid: isAvoid,
+            undertone: undertone,
           ),
         );
       },

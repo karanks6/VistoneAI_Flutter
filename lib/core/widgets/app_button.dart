@@ -119,7 +119,7 @@ class _AppPrimaryButtonState extends State<AppPrimaryButton>
         enabled: active,
         focusable: active,
         focused: _isFocused,
-        label: widget.label,
+        label: widget.isLoading ? '${widget.label}, loading' : widget.label,
         onTap: active ? () => _triggerPressed(reduceMotion) : null,
         child: GestureDetector(
           onTapDown: active ? (d) => _handleTapDown(d, reduceMotion) : null,
@@ -137,7 +137,7 @@ class _AppPrimaryButtonState extends State<AppPrimaryButton>
                   : const Duration(milliseconds: 180),
               opacity: active ? 1 : 0.45,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 52),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 52),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: widget.backgroundColor ?? const Color(0xFF133E32),
@@ -165,12 +165,13 @@ class _AppPrimaryButtonState extends State<AppPrimaryButton>
                     ),
                     child: Center(
                       child: widget.isLoading
-                          ? const SizedBox(
+                          ? SizedBox(
                               height: 20,
                               width: 20,
                               child: CircularProgressIndicator(
+                                value: reduceMotion ? 0.65 : null,
                                 strokeWidth: 2.2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
+                                valueColor: const AlwaysStoppedAnimation<Color>(
                                   AppColors.textInverse,
                                 ),
                               ),

@@ -29,11 +29,7 @@ class _IsolateData {
   final List<IntPoint> meshPoints;
   final int faceTop;
 
-  _IsolateData(
-    this.imagePath,
-    this.meshPoints,
-    this.faceTop,
-  );
+  _IsolateData(this.imagePath, this.meshPoints, this.faceTop);
 }
 
 // ── Analysis Service (Local ML) ──────────────────────────────────────────────
@@ -52,13 +48,17 @@ class AnalysisService {
     final List<FaceMesh> meshes = await _meshDetector.processImage(inputImage);
 
     if (meshes.isEmpty) {
-      throw const NoFaceDetectedException('Could not detect a face. Try a clearer photo.');
+      throw const NoFaceDetectedException(
+        'Could not detect a face. Try a clearer photo.',
+      );
     }
 
     final FaceMesh mesh = meshes.first;
 
     // 2. Extract 468 mesh points in pixel coordinates
-    List<IntPoint> meshPoints = mesh.points.map((p) => IntPoint(p.x.toInt(), p.y.toInt())).toList();
+    List<IntPoint> meshPoints = mesh.points
+        .map((p) => IntPoint(p.x.toInt(), p.y.toInt()))
+        .toList();
 
     // 3. Process heavy pixel math in an isolate.
     final _IsolateData payload = _IsolateData(
@@ -67,7 +67,10 @@ class AnalysisService {
       mesh.boundingBox.top.toInt(),
     );
 
-    final ClassificationResult classification = await compute(_processImageInIsolate, payload);
+    final ClassificationResult classification = await compute(
+      _processImageInIsolate,
+      payload,
+    );
 
     final recommendations = colorDatabase.getRecommendations(
       classification.tone,
@@ -75,8 +78,16 @@ class AnalysisService {
     );
 
     const List<String> monkColors = [
-      "#f6ede4", "#f3e7db", "#f7ead0", "#eadaba", "#d7bd96",
-      "#a07e56", "#825c43", "#604134", "#3a312a", "#292420"
+      "#f6ede4",
+      "#f3e7db",
+      "#f7ead0",
+      "#eadaba",
+      "#d7bd96",
+      "#a07e56",
+      "#825c43",
+      "#604134",
+      "#3a312a",
+      "#292420",
     ];
 
     return AnalysisResult(
@@ -90,9 +101,16 @@ class AnalysisService {
     );
   }
 
-  static Future<ClassificationResult> _processImageInIsolate(_IsolateData data) async {
+  static Future<ClassificationResult> _processImageInIsolate(
+    _IsolateData data,
+  ) async {
     final bytes = await File(data.imagePath).readAsBytes();
-    img.Image? image = img.decodeImage(bytes);
+    img.Image? image;
+    try {
+      image = img.decodeImage(bytes);
+    } catch (_) {
+      image = null;
+    }
     if (image == null) {
       throw const ImageProcessingException('Could not decode the image file.');
     }
