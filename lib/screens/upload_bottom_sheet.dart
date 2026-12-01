@@ -9,13 +9,23 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../providers/analysis_provider.dart';
 import '../widgets/design_system.dart';
 
-class UploadBottomSheet extends ConsumerWidget {
-  const UploadBottomSheet({super.key});
+typedef ImagePickCallback = Future<XFile?> Function(ImageSource source);
 
-  Future<void> _pickImage(BuildContext context, WidgetRef ref, ImageSource source) async {
+class UploadBottomSheet extends ConsumerWidget {
+  final ImagePickCallback? onPickImage;
+
+  const UploadBottomSheet({super.key, this.onPickImage});
+
+  Future<void> _pickImage(
+    BuildContext context,
+    WidgetRef ref,
+    ImageSource source,
+  ) async {
     HapticFeedback.lightImpact();
     try {
-      final pickedFile = await ImagePicker().pickImage(source: source, imageQuality: 95);
+      final pickedFile = onPickImage != null
+          ? await onPickImage!(source)
+          : await ImagePicker().pickImage(source: source, imageQuality: 95);
       if (pickedFile == null || !context.mounted) return;
 
       context.pop();
@@ -26,9 +36,9 @@ class UploadBottomSheet extends ConsumerWidget {
       ref.read(analysisProvider.notifier).analyze(image);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not load image: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not load image: $e')));
       }
     }
   }
@@ -36,12 +46,30 @@ class UploadBottomSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final surface = dark ? AppColors.nightSurfaceRaised : AppColors.surface;
+    final bodyColor = dark ? AppColors.nightMuted : AppColors.textSecondary;
+
+    Widget maybeAnimate(
+      Widget child, {
+      Duration delay = Duration.zero,
+      bool slideX = false,
+    }) {
+      if (reduceMotion) return child;
+      return slideX
+          ? child.animate().fadeIn(delay: delay).slideX(begin: 0.04)
+          : child
+                .animate()
+                .fadeIn(delay: delay, duration: 320.ms)
+                .slideY(begin: 0.08);
+    }
 
     return Container(
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadii.sheet),
+        ),
         border: Border(
           top: BorderSide(
             color: dark ? AppColors.nightLine : AppColors.line,
@@ -58,97 +86,136 @@ class UploadBottomSheet extends ConsumerWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
+        child: SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Grab handle
-              Center(
-                child: Container(
-                  height: 4,
-                  width: 44,
-                  decoration: BoxDecoration(
-                    color: dark ? AppColors.nightLine : AppColors.lineStrong,
-                    borderRadius: BorderRadius.circular(99),
+              ExcludeSemantics(
+                child: Center(
+                  child: Container(
+                    height: 4,
+                    width: 44,
+                    decoration: BoxDecoration(
+                      color: dark ? AppColors.nightLine : AppColors.lineStrong,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 24),
 
               // Title
-              Text(
-                'Let’s see your\nnatural colouring.',
-                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      height: 1.15,
-                    ),
-              ).animate().fadeIn(duration: 320.ms).slideY(begin: 0.08),
+              maybeAnimate(
+                Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(
+                    'Let’s see your\nnatural colouring.',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.displaySmall?.copyWith(height: 1.15),
+                  ),
+                ),
+              ),
 
               const SizedBox(height: 8),
 
-              Text(
-                'Choose a clear, filter-free selfie. Our on-device neural network analyzes skin pixels to identify your Monk tone.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: dark ? AppColors.nightMuted : AppColors.textSecondary,
-                    ),
-              ).animate().fadeIn(delay: 100.ms),
+              maybeAnimate(
+                Text(
+                  'Choose a clear, filter-free selfie. Our on-device neural network analyzes skin pixels to identify your Monk tone.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: bodyColor),
+                ),
+                delay: 100.ms,
+              ),
 
               const SizedBox(height: 24),
 
               // Option 1: Camera
-              _SourceOptionCard(
-                icon: LucideIcons.camera,
-                iconBg: AppColors.surfaceClay,
-                iconColor: AppColors.clay,
-                title: 'Take a photo',
-                detail: 'Open camera with natural, soft front light',
-                onTap: () => _pickImage(context, ref, ImageSource.camera),
-              ).animate().fadeIn(delay: 160.ms).slideX(begin: 0.04),
+              maybeAnimate(
+                _SourceOptionCard(
+                  icon: LucideIcons.camera,
+                  iconBg: dark
+                      ? AppColors.sageBadgeDark
+                      : AppColors.surfaceClay,
+                  iconColor: dark ? AppColors.marigold : AppColors.forestInk,
+                  title: 'Take a photo',
+                  detail: 'Open camera with natural, soft front light',
+                  onTap: () => _pickImage(context, ref, ImageSource.camera),
+                ),
+                delay: 160.ms,
+                slideX: true,
+              ),
 
               const SizedBox(height: 12),
 
               // Option 2: Gallery
-              _SourceOptionCard(
-                icon: LucideIcons.image,
-                iconBg: AppColors.surfaceSage,
-                iconColor: AppColors.forest,
-                title: 'Choose from library',
-                detail: 'Select a recent, unedited portrait',
-                onTap: () => _pickImage(context, ref, ImageSource.gallery),
-              ).animate().fadeIn(delay: 220.ms).slideX(begin: 0.04),
+              maybeAnimate(
+                _SourceOptionCard(
+                  icon: LucideIcons.image,
+                  iconBg: dark
+                      ? AppColors.sageBadgeDark
+                      : AppColors.surfaceSage,
+                  iconColor: dark ? AppColors.sage : AppColors.forest,
+                  title: 'Choose from library',
+                  detail: 'Select a recent, unedited portrait',
+                  onTap: () => _pickImage(context, ref, ImageSource.gallery),
+                ),
+                delay: 220.ms,
+                slideX: true,
+              ),
 
               const SizedBox(height: 24),
 
               // Privacy assurance strip
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: dark ? AppColors.nightSurface : AppColors.canvas,
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(
-                    color: dark ? AppColors.nightLine : AppColors.line,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      LucideIcons.shieldCheck,
-                      size: 16,
-                      color: AppColors.success,
+              maybeAnimate(
+                Semantics(
+                  container: true,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '100% on-device privacy. Your image is never stored, tracked, or sent to a server.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              height: 1.35,
-                            ),
+                    decoration: BoxDecoration(
+                      color: dark ? AppColors.nightSurface : AppColors.canvas,
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      border: Border.all(
+                        color: dark ? AppColors.nightLine : AppColors.line,
                       ),
                     ),
-                  ],
+                    child: Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            LucideIcons.shieldCheck,
+                            size: 16,
+                            color: dark ? AppColors.sage : AppColors.success,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '100% on-device privacy. Your image is never stored, tracked, or sent to a server.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  height: 1.35,
+                                  color: dark
+                                      ? AppColors.nightText
+                                      : AppColors.inkSoft,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ).animate().fadeIn(delay: 280.ms),
+                delay: 280.ms,
+              ),
             ],
           ),
         ),
@@ -157,7 +224,7 @@ class UploadBottomSheet extends ConsumerWidget {
   }
 }
 
-class _SourceOptionCard extends StatelessWidget {
+class _SourceOptionCard extends StatefulWidget {
   final IconData icon;
   final Color iconBg;
   final Color iconColor;
@@ -175,48 +242,97 @@ class _SourceOptionCard extends StatelessWidget {
   });
 
   @override
+  State<_SourceOptionCard> createState() => _SourceOptionCardState();
+}
+
+class _SourceOptionCardState extends State<_SourceOptionCard> {
+  bool _focused = false;
+
+  void _trigger() {
+    HapticFeedback.selectionClick();
+    widget.onTap();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final focusColor = dark ? AppColors.marigold : AppColors.forestDeep;
 
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(16),
-      backgroundColor: dark ? AppColors.nightSurface : AppColors.surface,
-      borderColor: dark ? AppColors.nightLine : AppColors.line,
-      child: Row(
-        children: [
-          IconContainer(
-            icon: icon,
-            backgroundColor: iconBg,
-            iconColor: iconColor,
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _trigger();
+            return null;
+          },
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) {
+            _trigger();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        container: true,
+        button: true,
+        focusable: true,
+        focused: _focused,
+        excludeSemantics: true,
+        label: '${widget.title}. ${widget.detail}',
+        onTap: _trigger,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: AppCard(
+            onTap: widget.onTap,
+            padding: const EdgeInsets.all(16),
+            backgroundColor: dark ? AppColors.nightSurface : AppColors.surface,
+            borderColor: _focused
+                ? focusColor
+                : (dark ? AppColors.nightLine : AppColors.line),
+            child: Row(
               children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                IconContainer(
+                  icon: widget.icon,
+                  backgroundColor: widget.iconBg,
+                  iconColor: widget.iconColor,
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  detail,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: dark ? AppColors.nightMuted : AppColors.textTertiary,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: dark ? AppColors.nightText : AppColors.ink,
+                            ),
                       ),
+                      const SizedBox(height: 3),
+                      Text(
+                        widget.detail,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: dark
+                              ? AppColors.nightMuted
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  LucideIcons.arrowUpRight,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ],
             ),
           ),
-          Icon(
-            LucideIcons.arrowUpRight,
-            size: 20,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ],
+        ),
       ),
     );
   }

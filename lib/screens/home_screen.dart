@@ -10,7 +10,9 @@ import '../widgets/design_system.dart';
 import 'upload_bottom_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  final ImagePickCallback? onPickImage;
+
+  const HomeScreen({super.key, this.onPickImage});
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -24,7 +26,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const UploadBottomSheet(),
+      builder: (_) => UploadBottomSheet(onPickImage: widget.onPickImage),
     );
   }
 
@@ -51,9 +53,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
         decoration: BoxDecoration(
           color: isDark ? AppColors.nightSurface : AppColors.surface,
           borderRadius: const BorderRadius.vertical(
@@ -68,65 +70,87 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         child: SafeArea(
           top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  height: 4,
-                  width: 42,
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.nightLine : AppColors.lineStrong,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.forest.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: AppColors.forest, size: 22),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: GoogleFonts.playfairDisplay(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? AppColors.nightText : AppColors.ink,
+          child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: Center(
+                    child: Container(
+                      height: 4,
+                      width: 42,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.nightLine
+                            : AppColors.lineStrong,
+                        borderRadius: BorderRadius.circular(99),
                       ),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                description,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: isDark
-                          ? AppColors.nightMuted
-                          : AppColors.textSecondary,
-                      height: 1.5,
-                      fontSize: 14,
-                    ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: AppPrimaryButton(
-                  label: 'Understood',
-                  onPressed: () => Navigator.of(ctx).pop(),
                 ),
-              ),
-            ],
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.sageBadgeDark
+                              : AppColors.sageBadgeLight,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          icon,
+                          color: isDark
+                              ? AppColors.sageSoft
+                              : AppColors.forestDeep,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Semantics(
+                        container: true,
+                        header: true,
+                        child: Text(
+                          title,
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? AppColors.nightText : AppColors.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: isDark
+                        ? AppColors.nightMuted
+                        : AppColors.textSecondary,
+                    height: 1.5,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: AppPrimaryButton(
+                    label: 'Understood',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -137,10 +161,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final textScale = MediaQuery.textScalerOf(context).scale(14);
+    final isHighScale = textScale > 19.0;
 
     // Canvas coordinate reference system: 853 x 1844
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0C1E1B) : const Color(0xFFFAF7F2),
+      backgroundColor: isDark
+          ? const Color(0xFF0C1E1B)
+          : const Color(0xFFFAF7F2),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -148,94 +176,132 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
-              final height = constraints.maxHeight;
+              final viewportHeight = constraints.maxHeight;
+              final minCanvasHeight = isHighScale
+                  ? math.max(viewportHeight, 1080.0)
+                  : math.max(viewportHeight, 760.0);
+              final effectiveHeight = math.max(viewportHeight, minCanvasHeight);
 
               // Proportional coordinate scaling against the 853 x 1844 canvas
               final sx = width / 853.0;
-              final sy = height / 1844.0;
+              final sy = effectiveHeight / 1844.0;
+
+              // Non-overlapping >=48dp top-right touch targets centered on artwork circles
+              final hitSize = math.max(48.0, 60 * sx);
+              final helpLeft = math.min(
+                width - hitSize,
+                (758 + 30) * sx - hitSize / 2,
+              );
+              final themeLeft = math.max(
+                0.0,
+                math.min(helpLeft - hitSize, (686 + 30) * sx - hitSize / 2),
+              );
+              final topControlsTop = math.max(
+                0.0,
+                (92 + 30) * sy - hitSize / 2,
+              );
 
               // Color tokens matching user typography specification:
-              // Header brand & subtitle: Dark Charcoal/Black (#1A1D1A)
-              final cBrand = isDark ? AppColors.nightText : const Color(0xFF1A1D1A);
-              final cBrandSub = isDark ? AppColors.nightMuted : const Color(0xFF1A1D1A);
-              // Hero & Section Title: Very Dark Forest Green (#0C251C)
-              final cDark = isDark ? AppColors.nightText : const Color(0xFF0C251C);
-              // Flash card titles: Dark Charcoal (#222523)
-              final cCardTitle = isDark ? AppColors.nightText : const Color(0xFF222523);
-              // Flash card subtitles: Medium Gray (#5D615F)
-              final cCardSub = isDark ? AppColors.nightMuted : const Color(0xFF5D615F);
-              // Subtitle/Body: Dark Gray/Charcoal (#424543)
-              final cBody = isDark ? AppColors.nightMuted : const Color(0xFF424543);
-              // Action card title: Dark Forest Green (#133A2D)
-              final cCardHead = isDark ? AppColors.nightText : const Color(0xFF133A2D);
-              // Action card body: Medium-Dark Gray (#555856)
-              final cCardBody = isDark ? AppColors.nightMuted : const Color(0xFF555856);
-              // Privacy note: Forest Green (#1E5645)
-              final cPrivacy = isDark ? AppColors.sage : const Color(0xFF1E5645);
-              // Button text: Solid White (#FFFFFF)
-              final cButtonText = Colors.white;
-              // Footer text & dot: Dark Forest Green (#133A2D)
-              final cFooter = isDark ? const Color(0xFF9EABA4) : const Color(0xFF133A2D);
-              final cFooterDot = isDark ? AppColors.sage : const Color(0xFF133A2D);
+              final cBrand = isDark
+                  ? AppColors.nightText
+                  : const Color(0xFF1A1D1A);
+              final cBrandSub = isDark
+                  ? AppColors.nightMuted
+                  : const Color(0xFF1A1D1A);
+              final cDark = isDark
+                  ? AppColors.nightText
+                  : const Color(0xFF0C251C);
+              final cCardTitle = isDark
+                  ? AppColors.nightText
+                  : const Color(0xFF222523);
+              final cCardSub = isDark
+                  ? AppColors.nightMuted
+                  : const Color(0xFF5D615F);
+              final cBody = isDark
+                  ? AppColors.nightMuted
+                  : const Color(0xFF424543);
+              final cCardHead = isDark
+                  ? AppColors.nightText
+                  : const Color(0xFF133A2D);
+              final cCardBody = isDark
+                  ? AppColors.nightMuted
+                  : const Color(0xFF555856);
+              final cPrivacy = isDark
+                  ? AppColors.sage
+                  : const Color(0xFF1E5645);
+              const cButtonText = Colors.white;
+              final cFooter = isDark
+                  ? const Color(0xFFB4BDB6)
+                  : const Color(0xFF133A2D);
+              final cFooterDot = isDark
+                  ? AppColors.sage
+                  : const Color(0xFF133A2D);
 
-              return SizedBox.expand(
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // 1. Base photographic artwork template spanning the full screen
-                    Positioned.fill(
-                      child: Image.asset(
-                        isDark
-                            ? 'assets/images/Dark Green Beauty App Interface.png'
-                            : 'assets/images/Text-Free Sage Beauty App Interface.png',
-                        fit: BoxFit.fill,
-                      ),
-                    ),
-
-                    // 2. Top Header Brand Typography (App Name beside logo)
-                    Positioned(
-                      left: 126 * sx,
-                      top: 116 * sy,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'VISTONE AI',
-                            style: GoogleFonts.inter(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w500,
-                              letterSpacing: 1.8,
-                              color: cBrand,
-                            ),
+              return SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: SizedBox(
+                  width: width,
+                  height: effectiveHeight,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // 1. Base photographic artwork template spanning the full canvas
+                      Positioned.fill(
+                        child: ExcludeSemantics(
+                          child: Image.asset(
+                            isDark
+                                ? 'assets/images/Dark Green Beauty App Interface.png'
+                                : 'assets/images/Text-Free Sage Beauty App Interface.png',
+                            fit: BoxFit.fill,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Colour Studio',
-                            style: GoogleFonts.inter(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w400,
-                              letterSpacing: 0.2,
-                              color: cBrandSub,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
 
-                    // 3. Top-Right Theme Toggle Button (Over Moon Icon)
-                    Positioned(
-                      left: 686 * sx,
-                      top: 92 * sy,
-                      width: 60 * sx,
-                      height: 60 * sy,
-                      child: Semantics(
-                        button: true,
-                        label: isDark
-                            ? 'Switch to light theme'
-                            : 'Switch to dark theme',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                      // 2. Top Header Brand Typography
+                      Positioned(
+                        left: 126 * sx,
+                        top: 116 * sy,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'VISTONE AI',
+                              style: GoogleFonts.inter(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 1.8,
+                                color: cBrand,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Colour Studio',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w400,
+                                letterSpacing: 0.2,
+                                color: cBrandSub,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // 3. Top-Right Theme Toggle Button (>= 48x48dp, keyboard focusable)
+                      Positioned(
+                        left: themeLeft,
+                        top: topControlsTop,
+                        width: hitSize,
+                        height: hitSize,
+                        child: _AccessibleOverlayControl(
+                          semanticLabel: isDark
+                              ? 'Switch to light theme'
+                              : 'Switch to dark theme',
+                          focusColor: isDark
+                              ? AppColors.marigold
+                              : AppColors.forestDeep,
+                          borderRadius: AppRadii.pill,
                           onTap: () {
                             HapticFeedback.lightImpact();
                             ref.read(themeProvider.notifier).toggleTheme();
@@ -243,161 +309,472 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: isDark
                               ? Center(
                                   child: Container(
-                                    width: 59 * sx,
-                                    height: 59 * sx,
+                                    width: math.max(32.0, 59 * sx),
+                                    height: math.max(32.0, 59 * sx),
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: const Color(0xFF0F221E),
                                       border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.9),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.9,
+                                        ),
                                         width: 1.5,
                                       ),
                                     ),
                                     child: Icon(
                                       LucideIcons.sunMedium,
                                       color: Colors.white,
-                                      size: 24 * sx,
+                                      size: math.max(16.0, 24 * sx),
                                     ),
                                   ),
                                 )
                               : const SizedBox.shrink(),
                         ),
                       ),
-                    ),
 
-                    // 4. Top-Right Help Button (Over '?' Icon)
-                    Positioned(
-                      left: 758 * sx,
-                      top: 92 * sy,
-                      width: 60 * sx,
-                      height: 60 * sy,
-                      child: Semantics(
-                        button: true,
-                        label: 'How Vistone sees colour guide',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                      // 4. Top-Right Help Button (>= 48x48dp, keyboard focusable)
+                      Positioned(
+                        left: helpLeft,
+                        top: topControlsTop,
+                        width: hitSize,
+                        height: hitSize,
+                        child: _AccessibleOverlayControl(
+                          semanticLabel: 'How Vistone sees colour guide',
+                          focusColor: isDark
+                              ? AppColors.marigold
+                              : AppColors.forestDeep,
+                          borderRadius: AppRadii.pill,
                           onTap: () => _showGuideBottomSheet(context),
+                          child: const SizedBox.expand(),
                         ),
                       ),
-                    ),
 
-                    // 5. Hero Headline Typography ("Dress in your best light.")
-                    Positioned(
-                      left: 48 * sx,
-                      top: 240 * sy,
-                      width: 440 * sx,
-                      child: Text.rich(
-                        TextSpan(
+                      // 5. Hero Headline + Subtitle Column
+                      Positioned(
+                        left: 48 * sx,
+                        top: 232 * sy,
+                        width: (isHighScale ? 500 : 430) * sx,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            TextSpan(
-                              text: 'Dress in your\n',
-                              style: GoogleFonts.playfairDisplay(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w600,
-                                height: 1.1,
-                                letterSpacing: -0.5,
-                                color: cDark,
+                            Semantics(
+                              container: true,
+                              header: true,
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'Dress in your\n',
+                                      style: GoogleFonts.playfairDisplay(
+                                        fontSize: isHighScale ? 24 : 32,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.1,
+                                        letterSpacing: -0.5,
+                                        color: cDark,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: 'best light.',
+                                      style: GoogleFonts.playfairDisplay(
+                                        fontSize: isHighScale ? 24 : 32,
+                                        fontWeight: FontWeight.w700,
+                                        fontStyle: FontStyle.italic,
+                                        height: 1.1,
+                                        letterSpacing: -0.5,
+                                        color: cDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            TextSpan(
-                              text: 'best light.',
-                              style: GoogleFonts.playfairDisplay(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w700,
-                                fontStyle: FontStyle.italic,
-                                height: 1.1,
-                                letterSpacing: -0.5,
-                                color: cDark,
+                            SizedBox(height: isHighScale ? 6 : 12 * sy),
+                            Container(
+                              padding: isDark
+                                  ? const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    )
+                                  : EdgeInsets.zero,
+                              decoration: isDark
+                                  ? BoxDecoration(
+                                      color: const Color(
+                                        0xFF0C1E1B,
+                                      ).withValues(alpha: 0.72),
+                                      borderRadius: BorderRadius.circular(8),
+                                    )
+                                  : null,
+                              child: Text(
+                                'A thoughtful read of your natural complexion, unlocking curated shades made to bring you forward.',
+                                style: GoogleFonts.inter(
+                                  fontSize: isHighScale ? 11 : 12.5,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.35,
+                                  color: cBody,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
 
-                    // 6. Hero Subtitle Typography
-                    Positioned(
-                      left: 48 * sx,
-                      top: 406 * sy,
-                      width: 430 * sx,
-                      child: Text(
-                        'A thoughtful read of your natural complexion, unlocking curated shades made to bring you forward.',
-                        style: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w400,
-                          height: 1.38,
-                          color: cBody,
+                      // 6. Main Card Content Area (Action Card)
+                      Positioned(
+                        left: 48 * sx,
+                        right: 48 * sx,
+                        top: 630 * sy,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Semantics(
+                              container: true,
+                              header: true,
+                              child: Text(
+                                'Start with a simple selfie',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.inter(
+                                  fontSize: isHighScale ? 14 : 17,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.2,
+                                  color: cCardHead,
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: 6 * sy),
+                            Text(
+                              'Natural light and your lovely, unedited face are all\nyou need for an accurate reading.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.inter(
+                                fontSize: isHighScale ? 10.5 : 12.5,
+                                fontWeight: FontWeight.w400,
+                                height: 1.28,
+                                color: cCardBody,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
 
-                    // 7. Main Card Content Area (Action Card)
-                    Positioned(
-                      left: 48 * sx,
-                      right: 48 * sx,
-                      top: 632 * sy,
-                      child: Center(
-                        child: Text(
-                          'Start with a simple selfie',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.inter(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
-                            color: cCardHead,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 48 * sx,
-                      right: 48 * sx,
-                      top: 678 * sy,
-                      child: Center(
-                        child: Text(
-                          'Natural light and your lovely, unedited face are all\nyou need for an accurate reading.',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.inter(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w400,
-                            height: 1.32,
-                            color: cCardBody,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Interactive "Choose a photo" Button with camera icon
-                    Positioned(
-                      left: 105 * sx,
-                      top: 753 * sy,
-                      width: 642 * sx,
-                      height: 86 * sy,
-                      child: Semantics(
-                        button: true,
-                        label: 'Choose a photo from gallery or camera',
+                      // Interactive "Choose a photo" Button (>= 48dp height, focusable, solid fill for contrast)
+                      Positioned(
+                        left: 105 * sx,
+                        top: 753 * sy,
+                        width: 642 * sx,
+                        height: math.max(48.0, 86 * sy),
                         child: _AnimatedPillButton(
+                          semanticLabel:
+                              'Choose a photo from gallery or camera',
+                          focusColor: isDark
+                              ? AppColors.marigold
+                              : AppColors.ink,
                           onTap: () => _showUploadOptions(context),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF133E32),
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.pill,
+                              ),
+                            ),
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        LucideIcons.camera,
+                                        color: cButtonText,
+                                        size: 19,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Choose a photo',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: cButtonText,
+                                          letterSpacing: 0.3,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // "Processed privately on this device" note
+                      Positioned(
+                        left: 48 * sx,
+                        right: 48 * sx,
+                        top: (isHighScale ? 865 : 852) * sy,
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  LucideIcons.lock,
+                                  color: cPrivacy,
+                                  size: 13,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Processed privately on this device',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w400,
+                                    letterSpacing: 0.2,
+                                    color: cPrivacy,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // 8. Preparation Guide Section Header
+                      Positioned(
+                        left: 48 * sx,
+                        top: (isDark ? 918 : 922) * sy,
+                        child: Semantics(
+                          container: true,
+                          header: true,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    LucideIcons.lightbulb,
+                                    color: cDark,
+                                    size: 22,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Preparation Guide',
+                                    style: GoogleFonts.playfairDisplay(
+                                      fontSize: isHighScale ? 18 : 22,
+                                      fontWeight: FontWeight.w700,
+                                      color: cDark,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'A clear selfie makes an accurate palette.',
+                                style: GoogleFonts.inter(
+                                  fontSize: isHighScale ? 10.5 : 12.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: cBody,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // 9. Guide Card 1: Find gentle daylight
+                      _GuideCardSlot(
+                        left: 48 * sx,
+                        top: (isDark ? 1062 : 1072) * sy,
+                        width: 757 * sx,
+                        sy: sy,
+                        sx: sx,
+                        title: 'Find gentle daylight',
+                        description:
+                            'Face a window with soft, natural morning or\nafternoon light. Avoid harsh overhead bulbs.',
+                        semanticLabel:
+                            'Guide: Find gentle daylight. Face a window with soft, natural morning or afternoon light.',
+                        cCardTitle: cCardTitle,
+                        cCardSub: cCardSub,
+                        focusColor: isDark
+                            ? AppColors.marigold
+                            : AppColors.forestDeep,
+                        compactScale: isHighScale,
+                        onTap: () => _showTipDialog(
+                          context,
+                          title: 'Find Gentle Daylight',
+                          description:
+                              'Face a window with soft, natural morning or afternoon light. Direct sunlight creates harsh specular glare, while artificial yellow/blue bulbs shift skin undertones.',
+                          icon: LucideIcons.sun,
+                        ),
+                      ),
+
+                      // 10. Guide Card 2: Keep your face clear
+                      _GuideCardSlot(
+                        left: 48 * sx,
+                        top: (isDark ? 1210 : 1218) * sy,
+                        width: 757 * sx,
+                        sy: sy,
+                        sx: sx,
+                        title: 'Keep your face clear',
+                        description:
+                            'Remove hats or heavy accessories and look\ndirectly into the camera with an even expression.',
+                        semanticLabel:
+                            'Guide: Keep your face clear. Remove hats or heavy accessories and look directly into the camera.',
+                        cCardTitle: cCardTitle,
+                        cCardSub: cCardSub,
+                        focusColor: isDark
+                            ? AppColors.marigold
+                            : AppColors.forestDeep,
+                        compactScale: isHighScale,
+                        onTap: () => _showTipDialog(
+                          context,
+                          title: 'Keep Your Face Clear',
+                          description:
+                              'Tuck your hair behind your ears and remove hats, glasses, or heavy jewelry. Keep an unforced, neutral facial expression looking straight into the lens.',
+                          icon: LucideIcons.scanFace,
+                        ),
+                      ),
+
+                      // 11. Guide Card 3: Skip beauty filters
+                      _GuideCardSlot(
+                        left: 48 * sx,
+                        top: (isDark ? 1356 : 1358) * sy,
+                        width: 757 * sx,
+                        sy: sy,
+                        sx: sx,
+                        title: 'Skip beauty filters',
+                        description:
+                            'Use an unedited, natural photo so the skin\npixel sampler measures your genuine undertone.',
+                        semanticLabel:
+                            'Guide: Skip beauty filters. Use an unedited, natural photo for accurate undertone measurement.',
+                        cCardTitle: cCardTitle,
+                        cCardSub: cCardSub,
+                        focusColor: isDark
+                            ? AppColors.marigold
+                            : AppColors.forestDeep,
+                        compactScale: isHighScale,
+                        onTap: () => _showTipDialog(
+                          context,
+                          title: 'Skip Beauty Filters',
+                          description:
+                              'Camera beautifiers, smoothing algorithms, and colour saturation filters distort your natural undertone math. An unedited photo guarantees precision recommendations.',
+                          icon: LucideIcons.wand2,
+                        ),
+                      ),
+
+                      // 12. Bottom Card: "How Vistone sees colour" (opaque emerald text plate preserves >=7:1 contrast over wave)
+                      Positioned(
+                        left: 48 * sx,
+                        top: 1540 * sy,
+                        width: 757 * sx,
+                        child: _AccessibleOverlayControl(
+                          semanticLabel:
+                              'How Vistone sees colour. A guide to Monk Scale AI, undertone math and styling.',
+                          focusColor: AppColors.marigold,
+                          borderRadius: AppRadii.uploadCard,
+                          onTap: () => _showGuideBottomSheet(context),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8 * sy),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  SizedBox(width: (218 - 48) * sx),
+                                  Expanded(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0E3529),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 4,
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'How Vistone sees colour',
+                                              style:
+                                                  GoogleFonts.playfairDisplay(
+                                                    fontSize: isHighScale
+                                                        ? 14
+                                                        : 17,
+                                                    fontWeight: FontWeight.w600,
+                                                    letterSpacing: 0.2,
+                                                    color: Colors.white,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'A guide to Monk Scale AI, undertone math & styling.',
+                                              style: GoogleFonts.inter(
+                                                fontSize: isHighScale
+                                                    ? 10
+                                                    : 11.5,
+                                                fontWeight: FontWeight.w400,
+                                                height: 1.25,
+                                                color: const Color(0xFFE2EBE5),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: (805 - 740) * sx),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // 13. Fixed Bottom Footer Status Line
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: math.max(
+                          24.0,
+                          MediaQuery.paddingOf(context).bottom + 12,
+                        ),
+                        child: Semantics(
+                          container: true,
+                          excludeSemantics: true,
+                          label: 'Vistone AI, on-device inference engine',
                           child: Center(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(
-                                    LucideIcons.camera,
-                                    color: cButtonText,
-                                    size: 19,
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: cFooterDot,
+                                    ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 7),
                                   Text(
-                                    'Choose a photo',
+                                    'VISTONE AI  •  ON-DEVICE INFERENCE ENGINE',
                                     style: GoogleFonts.inter(
-                                      fontSize: 15.5,
+                                      fontSize: 10.5,
                                       fontWeight: FontWeight.w500,
-                                      color: cButtonText,
-                                      letterSpacing: 0.3,
+                                      letterSpacing: 1.5,
+                                      color: cFooter,
                                     ),
                                   ),
                                 ],
@@ -406,339 +783,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ),
                       ),
-                    ),
-
-                    // "Processed privately on this device" note
-                    Positioned(
-                      left: 48 * sx,
-                      right: 48 * sx,
-                      top: 852 * sy,
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                LucideIcons.lock,
-                                color: cPrivacy,
-                                size: 13,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Processed privately on this device',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w400,
-                                  letterSpacing: 0.2,
-                                  color: cPrivacy,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // 8. Preparation Guide Section Header
-                    Positioned(
-                      left: 48 * sx,
-                      top: (isDark ? 918 : 922) * sy,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Icon(
-                                LucideIcons.lightbulb,
-                                color: cDark,
-                                size: 22,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Preparation Guide',
-                                style: GoogleFonts.playfairDisplay(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  color: cDark,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'A clear selfie makes an accurate palette.',
-                            style: GoogleFonts.inter(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w400,
-                              color: cBody,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // 9. Guide Card 1: Find gentle daylight
-                    Positioned(
-                      left: 48 * sx,
-                      top: (isDark ? 1062 : 1072) * sy,
-                      width: 757 * sx,
-                      child: Semantics(
-                        button: true,
-                        label: 'Guide: Find gentle daylight',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _showTipDialog(
-                            context,
-                            title: 'Find Gentle Daylight',
-                            description:
-                                'Face a window with soft, natural morning or afternoon light. Direct sunlight creates harsh specular glare, while artificial yellow/blue bulbs shift skin undertones.',
-                            icon: LucideIcons.sun,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 4 * sy),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                SizedBox(width: (200 - 48) * sx),
-                                Expanded(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Find gentle daylight',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: cCardTitle,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Face a window with soft, natural morning or\nafternoon light. Avoid harsh overhead bulbs.',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w400,
-                                          height: 1.25,
-                                          color: cCardSub,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(width: (805 - 755) * sx),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // 10. Guide Card 2: Keep your face clear
-                    Positioned(
-                      left: 48 * sx,
-                      top: (isDark ? 1210 : 1218) * sy,
-                      width: 757 * sx,
-                      child: Semantics(
-                        button: true,
-                        label: 'Guide: Keep your face clear',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _showTipDialog(
-                            context,
-                            title: 'Keep Your Face Clear',
-                            description:
-                                'Tuck your hair behind your ears and remove hats, glasses, or heavy jewelry. Keep an unforced, neutral facial expression looking straight into the lens.',
-                            icon: LucideIcons.scanFace,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 4 * sy),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                SizedBox(width: (200 - 48) * sx),
-                                Expanded(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Keep your face clear',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: cCardTitle,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Remove hats or heavy accessories and look\ndirectly into the camera with an even expression.',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w400,
-                                          height: 1.25,
-                                          color: cCardSub,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(width: (805 - 755) * sx),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // 11. Guide Card 3: Skip beauty filters
-                    Positioned(
-                      left: 48 * sx,
-                      top: (isDark ? 1356 : 1358) * sy,
-                      width: 757 * sx,
-                      child: Semantics(
-                        button: true,
-                        label: 'Guide: Skip beauty filters',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _showTipDialog(
-                            context,
-                            title: 'Skip Beauty Filters',
-                            description:
-                                'Camera beautifiers, smoothing algorithms, and colour saturation filters distort your natural undertone math. An unedited photo guarantees precision recommendations.',
-                            icon: LucideIcons.wand2,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 4 * sy),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                SizedBox(width: (200 - 48) * sx),
-                                Expanded(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Skip beauty filters',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: cCardTitle,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Use an unedited, natural photo so the skin\npixel sampler measures your genuine undertone.',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w400,
-                                          height: 1.25,
-                                          color: cCardSub,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(width: (805 - 755) * sx),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // 12. Bottom Card: "How Vistone sees colour"
-                    Positioned(
-                      left: 48 * sx,
-                      top: 1540 * sy,
-                      width: 757 * sx,
-                      child: Semantics(
-                        button: true,
-                        label: 'How Vistone sees colour guide',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _showGuideBottomSheet(context),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 10 * sy),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                SizedBox(width: (218 - 48) * sx),
-                                Expanded(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'How Vistone sees colour',
-                                        style: GoogleFonts.playfairDisplay(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.2,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        'A guide to Monk Scale AI, undertone math & styling.',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w400,
-                                          height: 1.25,
-                                          color: const Color(0xFFE2EBE5),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(width: (805 - 740) * sx),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // 13. Fixed Bottom Footer Status Line (Anchored slightly upper)
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      bottom: math.max(26.0, MediaQuery.paddingOf(context).bottom + 14),
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: cFooterDot,
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                'VISTONE AI  •  ON-DEVICE INFERENCE ENGINE',
-                                style: GoogleFonts.inter(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
-                                  letterSpacing: 1.5,
-                                  color: cFooter,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             },
@@ -748,14 +794,173 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 }
-/// Tactile button with animated scale feedback
+
+class _AccessibleOverlayControl extends StatefulWidget {
+  final String semanticLabel;
+  final Color focusColor;
+  final double borderRadius;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _AccessibleOverlayControl({
+    required this.semanticLabel,
+    required this.focusColor,
+    required this.borderRadius,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  State<_AccessibleOverlayControl> createState() =>
+      _AccessibleOverlayControlState();
+}
+
+class _AccessibleOverlayControlState extends State<_AccessibleOverlayControl> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        container: true,
+        button: true,
+        focusable: true,
+        focused: _focused,
+        excludeSemantics: true,
+        label: widget.semanticLabel,
+        onTap: widget.onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              border: _focused
+                  ? Border.all(color: widget.focusColor, width: 2.5)
+                  : null,
+            ),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GuideCardSlot extends StatelessWidget {
+  final double left;
+  final double top;
+  final double width;
+  final double sx;
+  final double sy;
+  final String title;
+  final String description;
+  final String semanticLabel;
+  final Color cCardTitle;
+  final Color cCardSub;
+  final Color focusColor;
+  final bool compactScale;
+  final VoidCallback onTap;
+
+  const _GuideCardSlot({
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.sx,
+    required this.sy,
+    required this.title,
+    required this.description,
+    required this.semanticLabel,
+    required this.cCardTitle,
+    required this.cCardSub,
+    required this.focusColor,
+    required this.compactScale,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: left,
+      top: top,
+      width: width,
+      child: _AccessibleOverlayControl(
+        semanticLabel: semanticLabel,
+        focusColor: focusColor,
+        borderRadius: AppRadii.md,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 4 * sy),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(width: (200 - 48) * sx),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.inter(
+                          fontSize: compactScale ? 11.5 : 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: cCardTitle,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        description,
+                        style: GoogleFonts.inter(
+                          fontSize: compactScale ? 9.5 : 10.5,
+                          fontWeight: FontWeight.w400,
+                          height: 1.25,
+                          color: cCardSub,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(width: (805 - 755) * sx),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tactile button with animated scale feedback and full keyboard + screen-reader semantics.
 class _AnimatedPillButton extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
+  final String semanticLabel;
+  final Color focusColor;
 
   const _AnimatedPillButton({
     required this.child,
     required this.onTap,
+    required this.semanticLabel,
+    required this.focusColor,
   });
 
   @override
@@ -764,22 +969,60 @@ class _AnimatedPillButton extends StatefulWidget {
 
 class _AnimatedPillButtonState extends State<_AnimatedPillButton> {
   bool _isPressed = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) {
-        setState(() => _isPressed = false);
-        widget.onTap();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
       },
-      onTapCancel: () => setState(() => _isPressed = false),
-      child: AnimatedScale(
-        scale: _isPressed ? 0.97 : 1.0,
-        duration: AppMotion.micro,
-        curve: Curves.easeOutCubic,
-        child: widget.child,
+      child: Semantics(
+        container: true,
+        button: true,
+        focusable: true,
+        focused: _focused,
+        excludeSemantics: true,
+        label: widget.semanticLabel,
+        onTap: widget.onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _isPressed = true),
+          onTapUp: (_) {
+            setState(() => _isPressed = false);
+            widget.onTap();
+          },
+          onTapCancel: () => setState(() => _isPressed = false),
+          child: AnimatedScale(
+            scale: (_isPressed && !reduceMotion) ? 0.97 : 1.0,
+            duration: reduceMotion ? Duration.zero : AppMotion.micro,
+            curve: Curves.easeOutCubic,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                border: _focused
+                    ? Border.all(color: widget.focusColor, width: 2.5)
+                    : null,
+              ),
+              child: widget.child,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -811,20 +1054,25 @@ class _GuideBottomSheet extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
+        child: SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 30),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Drag handle
-              Center(
-                child: Container(
-                  height: 4,
-                  width: 42,
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.nightLine : AppColors.lineStrong,
-                    borderRadius: BorderRadius.circular(99),
+              ExcludeSemantics(
+                child: Center(
+                  child: Container(
+                    height: 4,
+                    width: 42,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.nightLine
+                          : AppColors.lineStrong,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
                   ),
                 ),
               ),
@@ -833,27 +1081,37 @@ class _GuideBottomSheet extends StatelessWidget {
 
               Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.forest.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      LucideIcons.bookOpen,
-                      size: 18,
-                      color: AppColors.forest,
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.sageBadgeDark
+                            : AppColors.sageBadgeLight,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        LucideIcons.bookOpen,
+                        size: 18,
+                        color: isDark
+                            ? AppColors.sageSoft
+                            : AppColors.forestDeep,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      'How Vistone Sees Colour',
-                      style: GoogleFonts.playfairDisplay(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? AppColors.nightText : AppColors.ink,
+                    child: Semantics(
+                      container: true,
+                      header: true,
+                      child: Text(
+                        'How Vistone Sees Colour',
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? AppColors.nightText : AppColors.ink,
+                        ),
                       ),
                     ),
                   ),
@@ -940,7 +1198,7 @@ class _GuidePoint extends StatelessWidget {
           style: GoogleFonts.playfairDisplay(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: AppColors.clay,
+            color: isDark ? AppColors.marigold : AppColors.forestDeep,
           ),
         ),
         const SizedBox(width: 12),
