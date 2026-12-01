@@ -28,6 +28,15 @@ class _MonkScaleSliderState extends State<MonkScaleSlider> {
     _inspectedTone = widget.detectedTone;
   }
 
+  @override
+  void didUpdateWidget(covariant MonkScaleSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.detectedTone != widget.detectedTone ||
+        oldWidget.monkColors.length != widget.monkColors.length) {
+      _inspectedTone = widget.detectedTone;
+    }
+  }
+
   Color _parseHex(String value) {
     final cleaned = value.replaceAll('#', '').padLeft(6, '0');
     return Color(int.parse('FF$cleaned', radix: 16));
@@ -200,9 +209,11 @@ class _MonkScaleSliderState extends State<MonkScaleSlider> {
                           slider: true,
                           focusable: true,
                           focused: _isFocused,
+                          excludeSemantics: true,
                           label: 'Monk Skin Tone 10-point scale',
-                          value:
-                              'MST ${_inspectedTone.toString().padLeft(2, '0')}',
+                          value: isSelectedDetected
+                              ? 'MST ${_inspectedTone.toString().padLeft(2, '0')}, your detected match'
+                              : 'MST ${_inspectedTone.toString().padLeft(2, '0')}, match is MST ${widget.detectedTone.toString().padLeft(2, '0')}',
                           increasedValue: _inspectedTone < total
                               ? 'MST ${(_inspectedTone + 1).toString().padLeft(2, '0')}'
                               : 'MST ${_inspectedTone.toString().padLeft(2, '0')}',
@@ -291,7 +302,9 @@ class _MonkScaleSliderState extends State<MonkScaleSlider> {
                                                   color: isInspected
                                                       ? palette.heroInk
                                                       : isMatch
-                                                      ? AppColors.marigold
+                                                      ? (palette.isDark
+                                                            ? AppColors.marigold
+                                                            : AppColors.warning)
                                                       : palette.swatchBorder,
                                                   width: isInspected
                                                       ? 2.5

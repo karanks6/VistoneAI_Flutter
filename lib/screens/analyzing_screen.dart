@@ -85,6 +85,7 @@ class _AnalyzingScreenState extends ConsumerState<AnalyzingScreen>
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         backgroundColor: palette.cardFill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.uploadCard),
@@ -468,40 +469,40 @@ class _AnalyzingHeadlineBlock extends StatelessWidget {
           },
         ),
         const SizedBox(height: AppSpacing.md),
-        Semantics(
-          liveRegion: true,
-          container: true,
-          child: AnimatedSwitcher(
-            duration: reduceMotion ? Duration.zero : AppMotion.routeTransition,
-            switchInCurve: AppMotion.standard,
-            layoutBuilder: (currentChild, previousChildren) => Stack(
-              alignment: Alignment.centerLeft,
-              children: [
-                ...previousChildren,
-                if (currentChild != null) currentChild,
-              ],
-            ),
-            child: Column(
-              key: ValueKey(stage),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+        AnimatedSwitcher(
+          duration: reduceMotion ? Duration.zero : AppMotion.routeTransition,
+          switchInCurve: AppMotion.standard,
+          layoutBuilder: (currentChild, previousChildren) => Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              ...previousChildren,
+              if (currentChild != null) currentChild,
+            ],
+          ),
+          child: Column(
+            key: ValueKey(stage),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                container: true,
+                liveRegion: true,
+                child: Text(
                   stage,
                   style: textTheme.titleMedium?.copyWith(
                     color: palette.heroInk,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Mapping 468 facial landmark coordinates and sampling 10,000+ skin pixels.',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: palette.bodyInk,
-                    height: 1.4,
-                  ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Mapping 468 facial landmark coordinates and sampling 10,000+ skin pixels.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: palette.bodyInk,
+                  height: 1.4,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],
@@ -528,6 +529,7 @@ class _PortraitScannerView extends StatelessWidget {
 
     return Semantics(
       container: true,
+      excludeSemantics: true,
       label: 'Portrait facial mesh scanner preview',
       child: AspectRatio(
         aspectRatio: 0.96,
@@ -550,7 +552,12 @@ class _PortraitScannerView extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 if (image != null)
-                  Image.file(image!, fit: BoxFit.cover)
+                  Image.file(
+                    image!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        ColoredBox(color: palette.badgeFill),
+                  )
                 else
                   ColoredBox(
                     color: palette.badgeFill,
@@ -897,17 +904,29 @@ class _CalibrationStepsCard extends StatelessWidget {
                                     color: palette.bodyInk,
                                   ),
                                 ),
+                                if (isHighScale && (done || active)) ...[
+                                  const SizedBox(height: AppSpacing.xs),
+                                  _StageStatusBadge(
+                                    label: done ? 'COMPLETE' : 'ANALYZING',
+                                    fill: done
+                                        ? palette.badgeFill
+                                        : palette.bannerEnd,
+                                    foreground: done
+                                        ? palette.badgeForeground
+                                        : AppColors.textInverse,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
-                          if (done) ...[
+                          if (!isHighScale && done) ...[
                             const SizedBox(width: AppSpacing.sm),
                             _StageStatusBadge(
                               label: 'COMPLETE',
                               fill: palette.badgeFill,
                               foreground: palette.badgeForeground,
                             ),
-                          ] else if (active) ...[
+                          ] else if (!isHighScale && active) ...[
                             const SizedBox(width: AppSpacing.sm),
                             _StageStatusBadge(
                               label: 'ANALYZING',

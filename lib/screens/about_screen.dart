@@ -788,7 +788,7 @@ class _AtelierShowcaseCard extends StatelessWidget {
 }
 
 /// Accessible 48x48dp circular stepper button for stepping between MST tiers.
-class _ToneStepButton extends StatelessWidget {
+class _ToneStepButton extends StatefulWidget {
   final VistoneStudioPalette palette;
   final IconData icon;
   final String semanticLabel;
@@ -804,32 +804,73 @@ class _ToneStepButton extends StatelessWidget {
   });
 
   @override
+  State<_ToneStepButton> createState() => _ToneStepButtonState();
+}
+
+class _ToneStepButtonState extends State<_ToneStepButton> {
+  bool _focused = false;
+
+  void _trigger() {
+    if (!widget.enabled) return;
+    HapticFeedback.selectionClick();
+    widget.onTap();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      button: true,
-      enabled: enabled,
-      label: semanticLabel,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: enabled
-                ? () {
-                    HapticFeedback.selectionClick();
-                    onTap();
-                  }
-                : null,
-            customBorder: const CircleBorder(),
-            child: Center(
-              child: Icon(
-                icon,
-                size: 18,
-                color: enabled
-                    ? palette.heroInk
-                    : palette.swatchBorder.withValues(alpha: 0.45),
+    return FocusableActionDetector(
+      enabled: widget.enabled,
+      mouseCursor: widget.enabled
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _trigger();
+            return null;
+          },
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) {
+            _trigger();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        container: true,
+        button: true,
+        enabled: widget.enabled,
+        focusable: widget.enabled,
+        focused: _focused,
+        excludeSemantics: true,
+        label: widget.semanticLabel,
+        onTap: widget.enabled ? _trigger : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: _focused
+                  ? Border.all(color: widget.palette.focusRing, width: 2.5)
+                  : null,
+            ),
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                onTap: widget.enabled ? _trigger : null,
+                customBorder: const CircleBorder(),
+                child: Center(
+                  child: Icon(
+                    widget.icon,
+                    size: 18,
+                    color: widget.enabled
+                        ? widget.palette.heroInk
+                        : widget.palette.swatchBorder.withValues(alpha: 0.45),
+                  ),
+                ),
               ),
             ),
           ),
@@ -1194,6 +1235,7 @@ class _MethodPillCard extends StatefulWidget {
 
 class _MethodPillCardState extends State<_MethodPillCard> {
   bool _pressed = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1203,173 +1245,197 @@ class _MethodPillCardState extends State<_MethodPillCard> {
     final accessibleLabel =
         '${widget.title}. Step ${widget.stepNumber}. ${widget.body}${widget.isExpanded ? '. ${widget.detail}' : ''}';
 
-    return Semantics(
-      container: true,
-      button: true,
-      expanded: widget.isExpanded,
-      excludeSemantics: true,
-      label: accessibleLabel,
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: (_pressed && !widget.reduceMotion) ? 0.985 : 1.0,
-        duration: widget.reduceMotion ? Duration.zero : AppMotion.micro,
-        curve: AppMotion.standard,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.cardFill,
-            borderRadius: BorderRadius.circular(AppRadii.uploadCard),
-            border: Border.all(
-              color: widget.isExpanded
-                  ? p.accentForest.withValues(alpha: 0.55)
-                  : p.cardBorder,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: p.cardShadow,
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadii.uploadCard),
-            child: InkWell(
-              onTap: widget.onTap,
-              onTapDown: (_) => setState(() => _pressed = true),
-              onTapCancel: () => setState(() => _pressed = false),
-              onTapUp: (_) => setState(() => _pressed = false),
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        container: true,
+        button: true,
+        focusable: true,
+        focused: _focused,
+        expanded: widget.isExpanded,
+        excludeSemantics: true,
+        label: accessibleLabel,
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: (_pressed && !widget.reduceMotion) ? 0.985 : 1.0,
+          duration: widget.reduceMotion ? Duration.zero : AppMotion.micro,
+          curve: AppMotion.standard,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.cardFill,
               borderRadius: BorderRadius.circular(AppRadii.uploadCard),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Circular sage-mint medallion mirroring Home Screen Preparation Guide icons
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: p.badgeFill,
-                            shape: BoxShape.circle,
-                          ),
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Center(
-                              child: Icon(
-                                widget.icon,
-                                color: p.badgeForeground,
-                                size: 22,
+              border: Border.all(
+                color: _focused
+                    ? p.focusRing
+                    : (widget.isExpanded
+                          ? p.accentForest.withValues(alpha: 0.55)
+                          : p.cardBorder),
+                width: _focused ? 2.5 : 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: p.cardShadow,
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadii.uploadCard),
+              child: InkWell(
+                onTap: widget.onTap,
+                onTapDown: (_) => setState(() => _pressed = true),
+                onTapCancel: () => setState(() => _pressed = false),
+                onTapUp: (_) => setState(() => _pressed = false),
+                borderRadius: BorderRadius.circular(AppRadii.uploadCard),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Circular sage-mint medallion mirroring Home Screen Preparation Guide icons
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: p.badgeFill,
+                              shape: BoxShape.circle,
+                            ),
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(
+                                child: Icon(
+                                  widget.icon,
+                                  color: p.badgeForeground,
+                                  size: 22,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.title,
+                                  style: textTheme.titleMedium?.copyWith(
+                                    color: p.heroInk,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  widget.body,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: p.bodyInk,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                widget.title,
-                                style: textTheme.titleMedium?.copyWith(
-                                  color: p.heroInk,
-                                  fontWeight: FontWeight.w600,
+                                widget.stepNumber,
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: p.mutedInk,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                widget.body,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: p.bodyInk,
-                                  height: 1.4,
+                              const SizedBox(height: 4),
+                              AnimatedRotation(
+                                turns: widget.isExpanded ? 0.25 : 0.0,
+                                duration: widget.reduceMotion
+                                    ? Duration.zero
+                                    : AppMotion.ringScale,
+                                curve: AppMotion.standard,
+                                child: Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 16,
+                                  color: p.mutedInk,
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              widget.stepNumber,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: p.mutedInk,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            AnimatedRotation(
-                              turns: widget.isExpanded ? 0.25 : 0.0,
-                              duration: widget.reduceMotion
-                                  ? Duration.zero
-                                  : AppMotion.ringScale,
-                              curve: AppMotion.standard,
-                              child: Icon(
-                                LucideIcons.chevronRight,
-                                size: 16,
-                                color: p.mutedInk,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    AnimatedSize(
-                      duration: widget.reduceMotion
-                          ? Duration.zero
-                          : AppMotion.routeTransition,
-                      curve: AppMotion.standard,
-                      alignment: Alignment.topCenter,
-                      child: widget.isExpanded
-                          ? Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.md,
-                              ),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: p.badgeFill.withValues(alpha: 0.7),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadii.md,
-                                  ),
+                        ],
+                      ),
+                      AnimatedSize(
+                        duration: widget.reduceMotion
+                            ? Duration.zero
+                            : AppMotion.routeTransition,
+                        curve: AppMotion.standard,
+                        alignment: Alignment.topCenter,
+                        child: widget.isExpanded
+                            ? Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.md,
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.md,
-                                    vertical: AppSpacing.sm,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: p.badgeFill.withValues(alpha: 0.7),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.md,
+                                    ),
                                   ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(
-                                        LucideIcons.sparkles,
-                                        size: 14,
-                                        color: p.badgeForeground,
-                                      ),
-                                      const SizedBox(width: AppSpacing.sm),
-                                      Expanded(
-                                        child: Text(
-                                          widget.detail,
-                                          style: textTheme.bodySmall?.copyWith(
-                                            color: p.badgeForeground,
-                                            fontWeight: FontWeight.w500,
-                                            height: 1.38,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.md,
+                                      vertical: AppSpacing.sm,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          LucideIcons.sparkles,
+                                          size: 14,
+                                          color: p.badgeForeground,
+                                        ),
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Expanded(
+                                          child: Text(
+                                            widget.detail,
+                                            style: textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: p.badgeForeground,
+                                                  fontWeight: FontWeight.w500,
+                                                  height: 1.38,
+                                                ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            )
-                          : const SizedBox(width: double.infinity),
-                    ),
-                  ],
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1548,44 +1614,46 @@ class _DeveloperAtelierCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  Text(
                     'LEAD ARCHITECT & DEVELOPER',
                     style: textTheme.labelSmall?.copyWith(
                       color: palette.mutedInk,
                       letterSpacing: 1.2,
                       fontWeight: FontWeight.w700,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: palette.badgeFill,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    border: Border.all(
-                      color: palette.accentForest.withValues(alpha: 0.25),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: palette.badgeFill,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      border: Border.all(
+                        color: palette.accentForest.withValues(alpha: 0.25),
+                      ),
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      'v1.0.0+1',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: palette.badgeForeground,
-                        fontWeight: FontWeight.w700,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        'v1.0.0+1',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: palette.badgeForeground,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             Row(
@@ -1740,6 +1808,7 @@ class _StudioLinkTile extends StatefulWidget {
 
 class _StudioLinkTileState extends State<_StudioLinkTile> {
   bool _pressed = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1747,74 +1816,97 @@ class _StudioLinkTileState extends State<_StudioLinkTile> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final p = widget.palette;
 
-    return Semantics(
-      container: true,
-      button: true,
-      excludeSemantics: true,
-      label: widget.semanticLabel,
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: (_pressed && !reduceMotion) ? 0.985 : 1.0,
-        duration: reduceMotion ? Duration.zero : AppMotion.micro,
-        curve: AppMotion.standard,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.canvas.withValues(alpha: p.isDark ? 0.55 : 0.65),
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: p.cardBorder),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            child: InkWell(
-              onTap: widget.onTap,
-              onTapDown: (_) => setState(() => _pressed = true),
-              onTapCancel: () => setState(() => _pressed = false),
-              onTapUp: (_) => setState(() => _pressed = false),
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        container: true,
+        button: true,
+        focusable: true,
+        focused: _focused,
+        excludeSemantics: true,
+        label: widget.semanticLabel,
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: (_pressed && !reduceMotion) ? 0.985 : 1.0,
+          duration: reduceMotion ? Duration.zero : AppMotion.micro,
+          curve: AppMotion.standard,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.canvas.withValues(alpha: p.isDark ? 0.55 : 0.65),
               borderRadius: BorderRadius.circular(AppRadii.md),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: p.badgeFill,
-                          shape: BoxShape.circle,
-                        ),
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: Center(
-                            child: Icon(
-                              widget.icon,
-                              size: 16,
-                              color: p.badgeForeground,
+              border: Border.all(
+                color: _focused ? p.focusRing : p.cardBorder,
+                width: _focused ? 2.5 : 1.0,
+              ),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              child: InkWell(
+                onTap: widget.onTap,
+                onTapDown: (_) => setState(() => _pressed = true),
+                onTapCancel: () => setState(() => _pressed = false),
+                onTapUp: (_) => setState(() => _pressed = false),
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: p.badgeFill,
+                            shape: BoxShape.circle,
+                          ),
+                          child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: Center(
+                              child: Icon(
+                                widget.icon,
+                                size: 16,
+                                color: p.badgeForeground,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Text(
-                          widget.label,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: p.heroInk,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            widget.label,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: p.heroInk,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Icon(
-                        LucideIcons.arrowUpRight,
-                        size: 15,
-                        color: p.mutedInk,
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.sm),
+                        Icon(
+                          LucideIcons.arrowUpRight,
+                          size: 15,
+                          color: p.mutedInk,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

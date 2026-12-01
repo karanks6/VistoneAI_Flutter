@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -361,6 +362,8 @@ class _ResultLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Scaffold(
       backgroundColor: palette.canvas,
       body: Stack(
@@ -368,18 +371,27 @@ class _ResultLoading extends StatelessWidget {
         children: [
           StudioAtmosphereBackground(palette: palette),
           Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(color: palette.accentForest),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'Preparing your color profile...',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: palette.heroInk),
-                ),
-              ],
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              excludeSemantics: true,
+              label: 'Preparing your color profile',
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(
+                    value: reduceMotion ? 0.65 : null,
+                    color: palette.accentForest,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Preparing your color profile...',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: palette.heroInk),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -424,8 +436,8 @@ class _ResultMasterCard extends StatelessWidget {
     final isHighScale = MediaQuery.textScalerOf(context).scale(14) > 19.0;
     final minPortraitHeight = isHighScale ? 255.0 : 200.0;
     final toneColor = _toneColor();
-    final onToneColor = toneColor.computeLuminance() > 0.36
-        ? AppColors.forestInk
+    final onToneColor = toneColor.computeLuminance() > 0.1791
+        ? Colors.black
         : AppColors.textInverse;
 
     return DecoratedBox(
@@ -449,124 +461,146 @@ class _ResultMasterCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.uploadCard),
         child: Column(
           children: [
-            // Selfie crop header with smooth botanical emerald gradient scrim
-            SizedBox(
-              height: (screenHeight * 0.27).clamp(minPortraitHeight, 320.0),
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (image != null)
-                    Image.file(image!, fit: BoxFit.cover)
-                  else
-                    ColoredBox(
-                      color: AppColors.sageSoft.withValues(alpha: 0.25),
-                    ),
-                  ExcludeSemantics(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            palette.bannerStart.withValues(alpha: 0.96),
-                          ],
+            // Selfie crop header with smooth botanical emerald gradient scrim (grows safely with text scale)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (screenHeight * 0.27).clamp(
+                  minPortraitHeight,
+                  320.0,
+                ),
+              ),
+              child: IntrinsicHeight(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (image != null)
+                      Image.file(
+                        image!,
+                        fit: BoxFit.cover,
+                        semanticLabel: 'Analyzed selfie portrait',
+                        errorBuilder: (_, __, ___) => ColoredBox(
+                          color: AppColors.sageSoft.withValues(alpha: 0.25),
                         ),
+                      )
+                    else
+                      ColoredBox(
+                        color: AppColors.sageSoft.withValues(alpha: 0.25),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 16,
-                    left: 16,
-                    right: 16,
-                    child: Align(
-                      alignment: Alignment.topLeft,
+                    ExcludeSemantics(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: AppColors.emeraldBannerStart.withValues(
-                            alpha: 0.85,
-                          ),
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
-                          border: Border.all(
-                            color: AppColors.textInverse.withValues(
-                              alpha: 0.22,
-                            ),
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 6,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const ExcludeSemantics(
-                                child: Icon(
-                                  LucideIcons.badgeCheck,
-                                  size: 14,
-                                  color: AppColors.marigold,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  'ANALYSIS VERIFIED',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: AppColors.textInverse,
-                                    letterSpacing: 1.1,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              palette.bannerStart.withValues(alpha: 0.96),
                             ],
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    left: AppSpacing.xl,
-                    right: AppSpacing.xl,
-                    bottom: 16,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Semantics(
-                          container: true,
-                          header: true,
-                          child: Text(
-                            'Your Natural Palette',
-                            style: textTheme.displaySmall?.copyWith(
-                              color: AppColors.textInverse,
-                              fontStyle: FontStyle.italic,
-                              fontWeight: FontWeight.w600,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.xl,
+                        16,
+                        AppSpacing.xl,
+                        16,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Align(
+                            alignment: Alignment.topLeft,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppColors.emeraldBannerStart.withValues(
+                                  alpha: 0.92,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.pill,
+                                ),
+                                border: Border.all(
+                                  color: AppColors.textInverse.withValues(
+                                    alpha: 0.28,
+                                  ),
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 6,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const ExcludeSemantics(
+                                      child: Icon(
+                                        LucideIcons.badgeCheck,
+                                        size: 14,
+                                        color: AppColors.marigold,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        'ANALYSIS VERIFIED',
+                                        style: textTheme.labelSmall?.copyWith(
+                                          color: AppColors.textInverse,
+                                          letterSpacing: 1.1,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        AnimatedBuilder(
-                          animation: progress,
-                          builder: (context, _) {
-                            final raw = reduceMotion
-                                ? 1.0
-                                : ((progress.value - 0.16) / 0.44).clamp(
-                                    0.0,
-                                    1.0,
+                          const SizedBox(height: AppSpacing.xl),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Semantics(
+                                container: true,
+                                header: true,
+                                child: Text(
+                                  'Your Natural Palette',
+                                  style: textTheme.displaySmall?.copyWith(
+                                    color: AppColors.textInverse,
+                                    fontStyle: FontStyle.italic,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              AnimatedBuilder(
+                                animation: progress,
+                                builder: (context, _) {
+                                  final raw = reduceMotion
+                                      ? 1.0
+                                      : ((progress.value - 0.16) / 0.44).clamp(
+                                          0.0,
+                                          1.0,
+                                        );
+                                  return GoldBrushArc(
+                                    color: AppColors.marigold,
+                                    progress: AppMotion.emphasized.transform(
+                                      raw,
+                                    ),
+                                    width: 148,
                                   );
-                            return GoldBrushArc(
-                              color: AppColors.marigold,
-                              progress: AppMotion.emphasized.transform(raw),
-                              width: 148,
-                            );
-                          },
-                        ),
-                      ],
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
 
@@ -647,11 +681,15 @@ class _ResultMasterCard extends StatelessWidget {
                           spacing: AppSpacing.sm,
                           runSpacing: 4,
                           children: [
-                            Text(
-                              '$undertone Undertone',
-                              style: textTheme.titleLarge?.copyWith(
-                                color: palette.onBannerText,
-                                fontWeight: FontWeight.w700,
+                            Semantics(
+                              container: true,
+                              header: true,
+                              child: Text(
+                                '$undertone Undertone',
+                                style: textTheme.titleLarge?.copyWith(
+                                  color: palette.onBannerText,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                             if (seasonLabel != null)
@@ -949,7 +987,7 @@ class _SwatchesGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final textScale = MediaQuery.textScalerOf(context).scale(14);
-    final railHeight = textScale > 19.0 ? 250.0 : 206.0;
+    final railHeight = math.max(206.0, 148.0 + textScale * 5.2);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
